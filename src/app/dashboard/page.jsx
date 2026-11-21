@@ -468,4 +468,19 @@ export default function DashboardPage() {
                   <p className="font-medium">{med.name}</p>
                   <p className="text-sm text-muted-foreground">{med.dosage} • {med.time}</p>
                 </div>
-                <span className={`px-3 py-1 rounded-full text-xs ${med.taken ? "bg-green-500/20 text-green-400" : "bg-yellow-5`
+                <span
+                  className={`px-3 py-1 rounded-full text-xs ${
+                    med.taken ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-400"
+                  }`}
+                >
+                  {med.taken ? "Taken" : "Pending"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </motion.div>
+    </div>
+  </div>
+);
+}
