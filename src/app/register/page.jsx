@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,19 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [ephemeralMode, setEphemeralMode] = useState(false);
   const login = useAuthStore((state) => state.login);
+
+  useEffect(() => {
+    fetch("/api/health", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.persistent === false) {
+          setEphemeralMode(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const passwordsMatch = !confirmPassword || password === confirmPassword;
   const passwordValid = !password || password.length >= 6;
@@ -166,6 +178,17 @@ export default function RegisterPage() {
               Set up your patient portal credentials in under a minute.
             </p>
           </div>
+
+          {ephemeralMode && (
+            <div className="mb-5 p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs space-y-1.5">
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
+                Cloud Database Not Attached Yet
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                This deployment is currently running without a shared cloud database (`MONGODB_URI` / `DATABASE_URL`). New accounts created here only persist inside a single server instance until cloud MongoDB (`MedicalDjango`) is connected in Vercel Environment Variables. Use <span className="font-mono text-foreground">patient@demo.com</span> / <span className="font-mono text-foreground">demo123</span> on Sign In to test across instances.
+              </p>
+            </div>
+          )}
 
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="space-y-1.5">

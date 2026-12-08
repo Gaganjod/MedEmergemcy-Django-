@@ -930,3 +930,179 @@ def restore_portal_data_from_mongo() -> int:
 
     logger.info("Restored %d records from MongoDB `%s`.", restored, MONGO_DB_NAME)
     return restored
+
+
+def sync_user_from_mongo(email=None, user_id=None):
+    """
+    Synchronize a single user and their clinical records on-demand from `MedicalDjango`.
+    Solves warm serverless worker drift when another container registered or updated the account.
+    """
+    db = get_mongo_db()
+    if db is None:
+        return None
+
+    from django.contrib.auth.models import Group
+    from .models import (
+        Appointment,
+        BedBooking,
+        HealthMetric,
+        Hospital,
+        MedicalRecord,
+        Prescription,
+        Reminder,
+        User,
+    )
+
+    doc = None
+    normalized_email = (email or "").strip().lower()
+    if normalized_email:
+        doc = db["users"].find_one({"email": normalized_email})
+    if doc is None and user_id is not None:
+        try:
+            doc = db["users"].find_one({"sql_id": int(user_id)})
+        except (TypeError, ValueError):
+            doc = None
+    if not doc:
+        return None
+
+    doc_email = (doc.get("email") or "").strip().lower()
+    if not doc_email:
+        return None
+
+    dob_raw = doc.get("date_of_birth")
+    dob_val = None
+    if dob_raw:
+        try:
+            dob_val = date.fromisoformat(str(dob_raw).split("T")[0])
+        except ValueError:
+            dob_val = None
+
+    u, created = User.objects.update_or_create(
+        email=doc_email,
+        defaults={
+            "name": doc.get("name") or doc_email.split("@")[0],
+            "password": doc.get("password_hash") or "",
+            "role": doc.get("role") or "patient",
+            "phone": doc.get("phone") or "",
+            "height": doc.get("height"),
+            "weight": doc.get("weight"),
+            "blood_type": doc.get("blood_type") or "",
+            "date_of_birth": dob_val,
+            "address": doc.get("address") or "",
+            "emergency_contact": doc.get("emergency_contact") or "",
+            "medical_conditions": doc.get("medical_conditions") or [],
+            "allergies": doc.get("allergies") or [],
+            "is_active": doc.get("is_active", True),
+            "is_staff": doc.get("is_staff", False),
+            "is_superuser": doc.get("is_superuser", False),
+        },
+    )
+    for g_name in doc.get("groups") or []:
+        grp, _ = Group.objects.get_or_create(name=g_name)
+        u.groups.add(grp)
+
+    mongo_uid = doc.get("sql_id")
+    if mongo_uid is not None:
+        try:
+            uid_int = int(mongo_uid)
+        except (TypeError, ValueError):
+            uid_int = None
+        if uid_int is not None:
+            if Appointment.objects.filter(user=u).count() == 0:
+                for a_doc in db["appointments"].find({"user_id": uid_int}):
+                    Appointment.objects.create(
+                        user=u,
+                        doctor_name=a_doc.get("doctor_name") or "Specialist",
+                        specialization=a_doc.get("specialization") or "General Physician",
+                        hospital=a_doc.get("hospital") or "",
+                        date=a_doc.get("date") or "",
+                        time=a_doc.get("time") or "",
+                        type=a_doc.get("type") or "Consultation",
+                        notes=a_doc.get("notes") or "",
+                        status=a_doc.get("status") or "pending",
+                        staff_notes=a_doc.get("staff_notes") or "",
+                    )
+            if MedicalRecord.objects.filter(user=u).count() == 0:
+                for r_doc in db["medical_records"].find({"user_id": uid_int}):
+                    raw_b64 = r_doc.get("attachment_data_b64") or ""
+                    attachment_bytes = (
+                        base64.b64decode(raw_b64.encode("ascii")) if raw_b64 else None
+                    )
+                    MedicalRecord.objects.create(
+                        user=u,
+                        title=r_doc.get("title") or "Clinical Record",
+                        date=r_doc.get("date") or "",
+                        type=r_doc.get("type") or "other",
+                        doctor=r_doc.get("doctor") or "",
+                        hospital=r_doc.get("hospital") or "",
+                        notes=r_doc.get("notes") or "",
+                        file_url=r_doc.get("file_url") or "",
+                        attachment_name=r_doc.get("attachment_name") or "",
+                        attachment_mime=r_doc.get("attachment_mime") or "",
+                        attachment_size=r_doc.get("attachment_size") or 0,
+                        attachment_data=attachment_bytes,
+                    )
+            if HealthMetric.objects.filter(user=u).count() == 0:
+                for m_doc in db["health_metrics"].find({"user_id": uid_int}):
+                    HealthMetric.objects.create(
+                        user=u,
+                        heart_rate=m_doc.get("heart_rate"),
+                        blood_pressure_systolic=m_doc.get("blood_pressure_systolic"),
+                        blood_pressure_diastolic=m_doc.get("blood_pressure_diastolic"),
+                        blood_sugar=m_doc.get("blood_sugar"),
+                        weight=m_doc.get("weight"),
+                        height=m_doc.get("height"),
+                        temperature=m_doc.get("temperature"),
+                        oxygen_level=m_doc.get("oxygen_level"),
+                        notes=m_doc.get("notes") or "",
+                    )
+            if Reminder.objects.filter(user=u).count() == 0:
+                for rem_doc in db["reminders"].find({"user_id": uid_int}):
+                    Reminder.objects.create(
+                        user=u,
+                        name=rem_doc.get("name") or "Medicine",
+                        dosage=rem_doc.get("dosage") or "",
+                        time=rem_doc.get("time") or "09:00",
+                        frequency=rem_doc.get("frequency") or "daily",
+                        notes=rem_doc.get("notes") or "",
+                        taken=rem_doc.get("taken", False),
+                        is_active=rem_doc.get("is_active", True),
+                    )
+            for rx_doc in db["prescriptions"].find({"user_id": uid_int}):
+                if not rx_doc.get("rx_code"):
+                    continue
+                Prescription.objects.update_or_create(
+                    rx_code=rx_doc["rx_code"],
+                    defaults={
+                        "user": u,
+                        "doctor_name": rx_doc.get("doctor_name") or "",
+                        "hospital_name": rx_doc.get("hospital_name") or "",
+                        "diagnosis": rx_doc.get("diagnosis") or "",
+                        "medicines_list": rx_doc.get("medicines_list") or [],
+                        "medicines_summary": rx_doc.get("medicines_summary") or "",
+                        "issued_date": rx_doc.get("issued_date") or "",
+                        "notes": rx_doc.get("notes") or "",
+                    },
+                )
+            for bk_doc in db["bed_bookings"].find({"user_id": uid_int}):
+                if not bk_doc.get("booking_code"):
+                    continue
+                hosp = Hospital.objects.filter(id=bk_doc.get("hospital_id")).first() or Hospital.objects.first()
+                if hosp:
+                    BedBooking.objects.update_or_create(
+                        booking_code=bk_doc["booking_code"],
+                        defaults={
+                            "user": u,
+                            "hospital": hosp,
+                            "patient_name": bk_doc.get("patient_name") or u.name,
+                            "patient_phone": bk_doc.get("patient_phone") or u.phone,
+                            "ward_type": bk_doc.get("ward_type") or "general",
+                            "daily_rate_inr": bk_doc.get("daily_rate_inr") or 1500,
+                            "estimated_days": bk_doc.get("estimated_days") or 1,
+                            "total_estimated_inr": bk_doc.get("total_estimated_inr") or 1500,
+                            "admission_date": bk_doc.get("admission_date") or "",
+                            "status": bk_doc.get("status") or "reserved",
+                            "notes": bk_doc.get("notes") or "",
+                        },
+                    )
+    return u

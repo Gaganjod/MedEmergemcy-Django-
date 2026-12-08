@@ -1316,3 +1316,27 @@ class SyllabusUnitsMVTTests(TestCase):
         self.assertEqual(adm_client.cookies["med_portal"].value, "")
         after_out = adm_client.get("/api/auth/me")
         self.assertFalse(after_out.json()["authenticated"])
+
+        # Signup preserves passwords consistently with LoginSerializer and /api/health reports persistence metadata
+        space_email = "spacepass@test.com"
+        reg_space = self.client.post(
+            "/api/auth/register",
+            data=json.dumps({
+                "email": space_email,
+                "password": "pass with space ",
+                "name": "Space Pass User",
+                "role": "patient",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(reg_space.status_code, 201)
+        login_space = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": space_email, "password": "pass with space ", "portal": "patient"}),
+            content_type="application/json",
+        )
+        self.assertEqual(login_space.status_code, 200)
+
+        health = self.client.get("/api/health").json()
+        self.assertIn("persistent", health)
+        self.assertIn("storageMode", health)

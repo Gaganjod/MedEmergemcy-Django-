@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import secrets
 import time
 import uuid
@@ -35,7 +36,7 @@ from .authentication import (
     get_user_from_request,
     verify_emergency_access_token,
 )
-from .mongo_sync import MONGO_DB_NAME, get_mongo_status, log_auth_event
+from .mongo_sync import MONGO_DB_NAME, get_mongo_status, log_auth_event, sync_user_from_mongo
 from .starter_data import seed_user_starter_data
 from .models import (
     DEFAULT_WARD_RATES,
@@ -596,12 +597,27 @@ class HealthCheckView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
             mongo_info = get_mongo_status()
+            db_engine = settings.DATABASES["default"]["ENGINE"]
+            if "postgresql" in db_engine:
+                storage_mode = "postgres"
+                persistent = True
+            elif mongo_info.get("connected"):
+                storage_mode = "mongodb"
+                persistent = True
+            elif os.environ.get("VERCEL"):
+                storage_mode = "ephemeral_sqlite"
+                persistent = False
+            else:
+                storage_mode = "local_sqlite"
+                persistent = True
             return Response(
                 {
                     "status": "ok",
                     "backend": "django",
                     "sqlite": "connected",
                     "database": MONGO_DB_NAME,
+                    "persistent": persistent,
+                    "storageMode": storage_mode,
                     "mongo": mongo_info,
                     "message": f"Connected to Django REST backend + MongoDB {MONGO_DB_NAME}",
                 }
@@ -670,14 +686,19 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
+        user = User.objects.filter(email=email).first()
+        if not user:
+            user = sync_user_from_mongo(email=email)
+        if not user:
             return Response(
                 {"error": "Invalid credentials"},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        if not user.check_password(password):
+            refreshed = sync_user_from_mongo(email=email)
+            if refreshed:
+                user = refreshed
         if not user.check_password(password):
             return Response(
                 {"error": "Invalid credentials"},
@@ -729,7 +750,7 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if User.objects.filter(email=email).exists():
+        if User.objects.filter(email=email).exists() or sync_user_from_mongo(email=email):
             return Response(
                 {"error": "User with this email already exists"},
                 status=status.HTTP_409_CONFLICT,
@@ -741,6 +762,7 @@ class RegisterView(APIView):
                 {"error": "Invalid registration details"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        password = serializer.validated_data["password"]
 
         caller = get_user_from_request(request)
         requested_role = serializer.validated_data.get("role", "patient")

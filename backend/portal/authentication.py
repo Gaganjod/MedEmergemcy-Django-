@@ -100,20 +100,42 @@ def _extract_token_from_request(request):
     return "", None
 
 
+def _resolve_user_from_jwt_payload(payload):
+    """Resolve an active User matching JWT email/userId, with on-demand MongoDB sync fallback."""
+    if not payload or "userId" not in payload:
+        return None
+    email = (payload.get("email") or "").strip().lower()
+    raw_id = payload.get("userId")
+    user = None
+
+    if email:
+        user = User.objects.filter(email=email).first()
+    if user is None and raw_id is not None:
+        try:
+            candidate = User.objects.filter(id=int(raw_id)).first()
+            if candidate and (not email or candidate.email.lower() == email):
+                user = candidate
+        except (ValueError, TypeError):
+            user = None
+
+    if user is None:
+        from .mongo_sync import sync_user_from_mongo
+
+        user = sync_user_from_mongo(email=email or None, user_id=raw_id)
+
+    if not user or not user.is_active:
+        return None
+    user._token_portal = payload.get("portal")
+    return user
+
+
 def get_user_from_request(request):
     """Return authenticated User from Authorization header or HttpOnly cookie, or None."""
     token, _ = _extract_token_from_request(request)
     if not token:
         return None
     payload = decode_jwt_token(token)
-    if not payload or "userId" not in payload:
-        return None
-    try:
-        user = User.objects.get(id=int(payload["userId"]), is_active=True)
-        user._token_portal = payload.get("portal")
-        return user
-    except (User.DoesNotExist, ValueError, TypeError):
-        return None
+    return _resolve_user_from_jwt_payload(payload)
 
 
 def create_emergency_access_token(emergency_id: int) -> str:
@@ -164,12 +186,10 @@ class JWTAuthentication(BaseAuthentication):
                 raise AuthenticationFailed("Invalid or expired token")
             return None
 
-        try:
-            user = User.objects.get(id=int(payload["userId"]), is_active=True)
-        except (User.DoesNotExist, ValueError, TypeError) as exc:
+        user = _resolve_user_from_jwt_payload(payload)
+        if not user:
             if source == "header":
-                raise AuthenticationFailed("User not found") from exc
+                raise AuthenticationFailed("User not found")
             return None
 
-        user._token_portal = payload.get("portal")
         return (user, token)
