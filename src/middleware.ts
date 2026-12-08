@@ -55,5 +55,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
+  runtime: "nodejs",
   matcher: ["/dashboard/:path*", "/staff/:path*", "/admin/:path*"],
 };
