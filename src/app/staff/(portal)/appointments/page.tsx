@@ -223,7 +223,7 @@ export default function StaffAppointmentsPage() {
                             size="sm"
                             disabled={isBusy}
                             onClick={() => handleAction(appt, "complete")}
-                            className="rounded-lg bg-blue-600 hover:bg-blue-500 text-white gap-1.5"
+                            className="rounded-lg gap-1.5"
                           >
                             <CheckCircle2 className="w-4 h-4" />
                             Mark Completed

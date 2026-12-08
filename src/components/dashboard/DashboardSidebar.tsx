@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Heart,
+  HeartPulse,
   LayoutDashboard,
   AlertTriangle,
   Building2,
@@ -20,6 +20,7 @@ import {
   Stethoscope,
   ClipboardList,
   Activity,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,9 @@ export function DashboardSidebar() {
       user.activePortal !== "patient" &&
       ["doctor", "hospital", "admin"].includes(user.role)
   );
+  const isAdmin = Boolean(
+    mounted && user && user.activePortal !== "patient" && user.role === "admin"
+  );
 
   const handleLogout = async () => {
     try {
@@ -89,12 +93,12 @@ export function DashboardSidebar() {
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">
       <div className="h-16 px-5 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center shadow-sm shadow-red-600/20">
-            <Heart className="w-4 h-4 text-white" fill="currentColor" />
+          <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+            <HeartPulse className="w-4 h-4" />
           </div>
           <div>
             <span className="text-sm font-bold tracking-tight block leading-none">
-              Med<span className="text-red-500">Emergency</span>
+              MedEmergency
             </span>
             <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Patient Portal
@@ -151,9 +155,17 @@ export function DashboardSidebar() {
       <div className="p-3 border-t border-sidebar-border space-y-2 shrink-0">
         {isStaff && (
           <Link href="/staff" className="block">
-            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/15 transition-colors">
+            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-secondary border border-border text-primary text-xs font-semibold hover:bg-card transition-colors">
               <Activity className="w-3.5 h-3.5" />
               Open Medical Staff Portal
+            </div>
+          </Link>
+        )}
+        {isAdmin && (
+          <Link href="/admin" className="block">
+            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-secondary border border-border text-foreground text-xs font-semibold hover:bg-card transition-colors">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Open Admin Workspace
             </div>
           </Link>
         )}

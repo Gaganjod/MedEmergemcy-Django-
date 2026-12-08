@@ -4,6 +4,8 @@ from .models import (
     AmbulanceDispatch,
     Appointment,
     BedBooking,
+    BloodBankCenter,
+    BloodCamp,
     BloodRequest,
     Doctor,
     Emergency,
@@ -118,6 +120,20 @@ class DoctorAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "specialty", "hospital", "availability_status", "queue_count", "consultation_fee", "is_available")
     search_fields = ("name", "specialty")
     list_filter = ("specialty", "availability_status", "is_available")
+
+
+@admin.register(BloodBankCenter)
+class BloodBankCenterAdmin(admin.ModelAdmin):
+    list_display = ("id", "code", "name", "category", "phone", "is_active", "last_verified_at")
+    search_fields = ("code", "name", "address")
+    list_filter = ("category", "is_active")
+
+
+@admin.register(BloodCamp)
+class BloodCampAdmin(admin.ModelAdmin):
+    list_display = ("id", "camp_code", "name", "camp_date", "conducted_by", "is_active")
+    search_fields = ("camp_code", "name", "venue")
+    list_filter = ("is_active",)
 
 
 @admin.register(BloodRequest)

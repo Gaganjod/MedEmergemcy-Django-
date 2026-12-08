@@ -54,7 +54,7 @@ export default function SpecialistsPage() {
           </div>
           <div className="flex gap-2">
             <Link href="/dashboard/appointments">
-              <Button className="rounded-xl bg-gradient-to-r from-red-600 to-red-500">
+              <Button className="rounded-lg">
                 Book Appointment
               </Button>
             </Link>
@@ -98,8 +98,8 @@ export default function SpecialistsPage() {
               className="glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white">
-                  <Stethoscope className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary shrink-0">
+                  <Stethoscope className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="font-semibold text-lg">{doc.name}</h3>

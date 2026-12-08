@@ -131,6 +131,11 @@ export interface MedicalRecord {
   hospital?: string;
   notes?: string;
   fileUrl?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentMime?: string;
+  attachmentSize?: number;
+  hasAttachment?: boolean;
 }
 
 export interface HealthMetric {
@@ -242,6 +247,7 @@ export interface HospitalDirections {
   durationMinutes: number;
   bearing: string;
   steps: RouteStep[];
+  routeCoordinates?: Array<[number, number]>;
   googleMapsUrl: string;
   osmEmbedUrl: string;
   osmDirectionsUrl: string;

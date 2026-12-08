@@ -20,9 +20,9 @@ import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
 const PRIORITY_STYLE = {
-  critical: "bg-red-500/15 border-red-500/30 text-red-400",
-  high: "bg-amber-500/15 border-amber-500/30 text-amber-300",
-  medium: "bg-blue-500/15 border-blue-500/30 text-blue-300",
+  critical: "bg-red-500/15 border-red-500/30 text-red-700 dark:text-red-400",
+  high: "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300",
+  medium: "bg-secondary border-border text-foreground",
   low: "bg-secondary border-border text-muted-foreground",
 };
 

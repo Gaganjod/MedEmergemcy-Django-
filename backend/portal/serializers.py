@@ -203,6 +203,11 @@ def serialize_appointment(appointment: Appointment) -> dict:
 
 
 def serialize_medical_record(record: MedicalRecord) -> dict:
+    attachment_url = (
+        f"/api/medical-records/{record.id}/file"
+        if record.attachment_data
+        else ""
+    )
     return {
         "id": str(record.id),
         "_id": str(record.id),
@@ -213,7 +218,12 @@ def serialize_medical_record(record: MedicalRecord) -> dict:
         "doctor": record.doctor,
         "hospital": record.hospital,
         "notes": record.notes,
-        "fileUrl": record.file_url,
+        "fileUrl": record.file_url or attachment_url,
+        "attachmentUrl": attachment_url,
+        "attachmentName": record.attachment_name or "",
+        "attachmentMime": record.attachment_mime or "",
+        "attachmentSize": record.attachment_size or 0,
+        "hasAttachment": bool(record.attachment_data),
         "createdAt": record.created_at.isoformat() if record.created_at else None,
     }
 

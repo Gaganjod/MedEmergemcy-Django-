@@ -1,12 +1,15 @@
 import "./globals.css";
-import { VisualEditsMessenger } from "orchids-visual-edits";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 
 export const metadata = {
-  title: "MedEmergency | Clinical Emergency Response & Care Platform",
+  title: {
+    default: "MedEmergency | Clinical Emergency Response & Care Coordination",
+    template: "%s | MedEmergency",
+  },
   description:
-    "24/7 Medical Emergency Response System — real-time ambulance dispatch, hospital bed coordination, digital prescriptions, and unified clinical staff command.",
+    "24/7 clinical emergency dispatch, hospital bed coordination, specialist appointments, blood bank lookup, and encrypted patient records.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }) {
@@ -16,15 +19,14 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
       <body className="antialiased bg-background text-foreground font-sans">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           {children}
           <Toaster position="bottom-right" richColors closeButton duration={3200} visibleToasts={3} />
-          <VisualEditsMessenger />
         </ThemeProvider>
       </body>
     </html>

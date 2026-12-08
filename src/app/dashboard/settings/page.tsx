@@ -78,13 +78,13 @@ export default function SettingsPage() {
         className="glass-card p-6"
       >
         <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-500 to-red-600 flex items-center justify-center">
-            <SettingsIcon className="w-7 h-7 text-white" />
+          <div className="w-11 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+            <SettingsIcon className="w-5 h-5 text-primary" />
           </div>
           <div>
             <h1 className="text-2xl font-bold">Settings</h1>
             <p className="text-muted-foreground">
-              Manage your account settings and preferences
+              Manage your account settings and security preferences
             </p>
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function SettingsPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="w-full rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400"
+              className="w-full rounded-lg"
             >
               {saving ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />

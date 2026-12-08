@@ -3,6 +3,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import sys
 import tempfile
 import urllib.parse
 
@@ -36,7 +37,22 @@ DEBUG = os.environ.get(
     "false" if os.environ.get("VERCEL") else "true",
 ).lower() == "true"
 
-ALLOWED_HOSTS = ["*"]
+_IS_TEST_RUN = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+_default_hosts = [
+    h.strip()
+    for h in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "localhost,127.0.0.1,.vercel.app,testserver",
+    ).split(",")
+    if h.strip()
+]
+for _vercel_host_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _vh = (os.environ.get(_vercel_host_var) or "").strip()
+    if _vh and _vh not in _default_hosts:
+        _default_hosts.append(_vh)
+
+ALLOWED_HOSTS = ["*"] if (DEBUG or _IS_TEST_RUN) else _default_hosts
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -183,6 +199,19 @@ REST_FRAMEWORK = {
         "auth": os.environ.get("DRF_THROTTLE_AUTH", "60/min"),
     },
 }
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+    if os.environ.get("EMAIL_HOST")
+    else "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "MedEmergency Care <noreply@medemergency.in>")
 
 LOGGING = {
     "version": 1,

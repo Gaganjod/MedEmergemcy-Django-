@@ -64,6 +64,7 @@ export default function DashboardPage() {
   const [records, setRecords] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [activeEmergency, setActiveEmergency] = useState(null);
+  const [emergencyHistory, setEmergencyHistory] = useState([]);
   const [healthMetric, setHealthMetric] = useState(null);
   const [hospitals, setHospitals] = useState([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
@@ -104,9 +105,9 @@ export default function DashboardPage() {
   const fetchActiveEmergency = async () => {
     const res = await apiFetch("/api/emergency?patientId=me");
     if (res.ok) {
-      const found = (res.data.emergencies || []).find(
-        (e) => !["completed", "cancelled"].includes(e.status)
-      );
+      const list = res.data.emergencies || [];
+      setEmergencyHistory(list);
+      const found = list.find((e) => !["completed", "cancelled"].includes(e.status));
       if (found) setActiveEmergency(found);
     }
   };
@@ -339,7 +340,7 @@ export default function DashboardPage() {
             <Heart className="w-4 h-4 text-red-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums">
-            {loadingHealthMetric ? "—" : healthMetric?.heartRate ?? "--"}
+            {loadingHealthMetric ? "--" : healthMetric?.heartRate ?? "--"}
             <span className="text-xs font-normal text-muted-foreground ml-1.5">bpm</span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">Resting baseline</p>
@@ -348,11 +349,11 @@ export default function DashboardPage() {
         <div className="clinical-surface p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
             <span>Blood Pressure</span>
-            <Activity className="w-4 h-4 text-emerald-400" />
+            <Activity className="w-4 h-4 text-primary" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums">
             {loadingHealthMetric
-              ? "—"
+              ? "--"
               : healthMetric?.bloodPressureSystolic && healthMetric?.bloodPressureDiastolic
               ? `${healthMetric.bloodPressureSystolic}/${healthMetric.bloodPressureDiastolic}`
               : "--"}
@@ -364,10 +365,10 @@ export default function DashboardPage() {
         <div className="clinical-surface p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
             <span>Blood Sugar</span>
-            <TrendingUp className="w-4 h-4 text-blue-400" />
+            <TrendingUp className="w-4 h-4 text-primary" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums">
-            {loadingHealthMetric ? "—" : healthMetric?.bloodSugar ?? "--"}
+            {loadingHealthMetric ? "--" : healthMetric?.bloodSugar ?? "--"}
             <span className="text-xs font-normal text-muted-foreground ml-1.5">mg/dL</span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">Fasting glucose</p>
@@ -475,7 +476,7 @@ export default function DashboardPage() {
                     className="p-4 rounded-xl bg-secondary/40 border border-border/70 hover:border-foreground/15 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div className="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                      <div className="w-11 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary shrink-0">
                         <Building2 className="w-5 h-5" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -501,7 +502,7 @@ export default function DashboardPage() {
                           )}
                           {typeof hospital.totalBeds === "number" && (
                             <span className="inline-flex items-center gap-1.5 text-muted-foreground tabular-nums">
-                              <BedDouble className="w-3.5 h-3.5 text-blue-400" />
+                              <BedDouble className="w-3.5 h-3.5 text-primary" />
                               <strong className="text-foreground">{hospital.availableBeds ?? 0}</strong>
                               / {hospital.totalBeds} beds open
                               {occupancyPct !== null && (
@@ -754,7 +755,7 @@ export default function DashboardPage() {
                   href="/dashboard/records"
                   className="flex items-center gap-3.5 p-3 rounded-xl bg-secondary/40 border border-border/70 hover:border-foreground/15 transition-colors"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary shrink-0">
                     <FileText className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -834,6 +835,35 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {emergencyHistory.length > 0 && (
+        <div className="clinical-surface p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <h3 className="text-base font-semibold">Emergency Request History</h3>
+            <Link href="/emergency" className="text-xs font-semibold text-primary hover:underline">
+              Open SOS Console
+            </Link>
+          </div>
+          <div className="divide-y divide-border">
+            {emergencyHistory.slice(0, 4).map((emg) => (
+              <div key={emg.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+                <div>
+                  <span className="font-semibold capitalize">
+                    #{emg.id} {emg.emergencyType}
+                  </span>
+                  <span className="text-xs text-muted-foreground ml-2">
+                    {emg.location?.address || "Recorded GPS"}
+                    {emg.assignedAmbulanceId ? ` | Unit ${emg.assignedAmbulanceId}` : ""}
+                  </span>
+                </div>
+                <span className="font-mono text-xs capitalize px-2.5 py-0.5 rounded-md bg-secondary border border-border w-fit">
+                  {String(emg.status).replaceAll("_", " ")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

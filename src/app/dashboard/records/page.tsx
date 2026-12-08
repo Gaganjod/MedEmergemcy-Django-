@@ -16,20 +16,14 @@ import {
   Check,
   Stethoscope,
   Hospital,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
 import { apiFetch } from "@/lib/api";
-
-interface MedicalRecord {
-  _id: string;
-  title: string;
-  date: string;
-  type: string;
-  doctor?: string;
-  hospital?: string;
-  notes?: string;
-}
+import type { MedicalRecord } from "@/lib/types";
 
 const recordTypes = [
   { value: "lab_report", label: "Lab Report" },
@@ -65,6 +59,7 @@ export default function RecordsPage() {
     hospital: "",
     notes: "",
   });
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
 
   const fetchRecords = async () => {
     try {
@@ -96,11 +91,24 @@ export default function RecordsPage() {
     setSubmitting(true);
     try {
       const method = editingId ? "PUT" : "POST";
-      const body = editingId ? { ...formData, id: editingId } : formData;
+      let body: BodyInit;
+      if (!editingId && attachmentFile) {
+        const fd = new FormData();
+        fd.append("title", formData.title);
+        fd.append("date", formData.date);
+        fd.append("type", formData.type);
+        fd.append("doctor", formData.doctor);
+        fd.append("hospital", formData.hospital);
+        fd.append("notes", formData.notes);
+        fd.append("file", attachmentFile);
+        body = fd;
+      } else {
+        body = JSON.stringify(editingId ? { ...formData, id: editingId } : formData);
+      }
 
       const res = await apiFetch("/api/medical-records", {
         method,
-        body: JSON.stringify(body),
+        body,
       });
 
       if (res.ok && res.data.success) {
@@ -155,6 +163,7 @@ export default function RecordsPage() {
       hospital: "",
       notes: "",
     });
+    setAttachmentFile(null);
     setEditingId(null);
     setShowForm(false);
   };
@@ -186,16 +195,24 @@ export default function RecordsPage() {
         <div>
           <h1 className="text-2xl font-bold">Medical Records</h1>
           <p className="text-muted-foreground">
-            Keep track of all your medical documents
+            Manage clinical reports, scans, and downloadable documents
           </p>
         </div>
-        <Button
-          onClick={() => setShowForm(!showForm)}
-          className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400"
-        >
-          {showForm ? <X className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
-          {showForm ? "Cancel" : "Add Record"}
-        </Button>
+        <div className="flex gap-2">
+          <Link href="/dashboard/records/add">
+            <Button variant="outline" className="rounded-lg gap-1.5">
+              <Upload className="w-4 h-4" />
+              Upload Page
+            </Button>
+          </Link>
+          <Button
+            onClick={() => setShowForm(!showForm)}
+            className="rounded-lg"
+          >
+            {showForm ? <X className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
+            {showForm ? "Cancel" : "Add Record"}
+          </Button>
+        </div>
       </motion.div>
 
       <AnimatePresence>
@@ -236,7 +253,7 @@ export default function RecordsPage() {
                   className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm"
                 >
                   {recordTypes.map((t) => (
-                    <option key={t.value} value={t.value} className="bg-zinc-900">
+                    <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
@@ -269,11 +286,30 @@ export default function RecordsPage() {
                   className="rounded-xl bg-white/5 border-white/10"
                 />
               </div>
+              {!editingId && (
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label className="text-sm font-medium">Attach Document (PDF, PNG, JPG, WEBP up to 2.5 MB)</label>
+                  <Input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      if (f && f.size > 2.5 * 1024 * 1024) {
+                        toast.error("File size exceeds 2.5 MB limit");
+                        e.target.value = "";
+                        return;
+                      }
+                      setAttachmentFile(f);
+                    }}
+                    className="rounded-lg"
+                  />
+                </div>
+              )}
               <div className="sm:col-span-2 flex gap-2">
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-gradient-to-r from-green-600 to-green-500"
+                  className="rounded-lg"
                 >
                   {submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -306,7 +342,7 @@ export default function RecordsPage() {
           </p>
           <Button
             onClick={() => setShowForm(true)}
-            className="rounded-xl bg-gradient-to-r from-red-600 to-red-500"
+            className="rounded-lg"
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Your First Record
@@ -351,6 +387,19 @@ export default function RecordsPage() {
                       <p className="text-sm text-muted-foreground mt-2 italic">
                         {record.notes}
                       </p>
+                    )}
+                    {(record.attachmentUrl || record.fileUrl) && (
+                      <div className="mt-2.5">
+                        <a
+                          href={record.attachmentUrl || record.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          {record.attachmentName ? `View ${record.attachmentName}` : "Open Document"}
+                        </a>
+                      </div>
                     )}
                   </div>
                 </div>

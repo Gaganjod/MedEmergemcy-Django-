@@ -8,26 +8,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
-  Heart,
+  HeartPulse,
   Mail,
   Lock,
   Eye,
   EyeOff,
-  ArrowRight,
   User,
   Phone,
-  CheckCircle2,
-  ShieldCheck,
   AlertTriangle,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
 import { toast } from "sonner";
 
-const onboardingHighlights = [
-  "One-tap GPS emergency SOS & live ambulance ETAs",
-  "Atomic hospital ward & ICU bed reservation",
-  "Centralized lab reports, prescriptions & reminders",
-  "Private patient-isolated JWT & session security",
+const onboardingSteps = [
+  { code: "01", text: "Store blood type, allergies, and emergency phone contacts." },
+  { code: "02", text: "Submit GPS emergency SOS alerts with instant tracking." },
+  { code: "03", text: "Reserve hospital ward beds with verified INR daily rates." },
+  { code: "04", text: "Upload lab documents and manage daily dose reminders." },
 ];
 
 export default function RegisterPage() {
@@ -58,7 +55,6 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
@@ -70,46 +66,30 @@ export default function RegisterPage() {
 
       if (response.ok && data.user && data.token) {
         login({ ...data.user, role: "patient", activePortal: "patient" }, data.token);
-        toast.success("Account created successfully!");
+        toast.success("Account created cleanly.");
         router.push("/dashboard");
       } else {
         toast.error(data.error || "Registration failed");
       }
     } catch {
       toast.error("Registration failed. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left Architectural Clinical Panel */}
-      <aside className="hidden lg:flex lg:w-[46%] xl:w-[44%] relative overflow-hidden bg-[#09090b] text-white border-r border-white/[0.08] flex-col justify-between p-12">
-        <div
-          className="absolute inset-0 pointer-events-none opacity-60"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
-            backgroundSize: "44px 44px",
-          }}
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(circle at 20% 25%, rgba(225, 29, 72, 0.16), transparent 55%)",
-          }}
-        />
-
-        <div className="relative z-10">
+      <aside className="hidden lg:flex lg:w-[44%] bg-[#101618] text-white border-r border-white/10 flex-col justify-between p-12">
+        <div>
           <Link href="/" className="inline-flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center shadow-lg shadow-red-600/20">
-              <Heart className="w-5 h-5 text-white" fill="currentColor" />
+            <div className="w-9 h-9 rounded-lg bg-[#0f766e] text-white flex items-center justify-center">
+              <HeartPulse className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xl font-bold tracking-tight block leading-none">
-                Med<span className="text-red-500">Emergency</span>
+              <span className="text-lg font-bold tracking-tight block leading-none">
+                MedEmergency
               </span>
               <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-400">
                 Patient Onboarding
@@ -118,34 +98,33 @@ export default function RegisterPage() {
           </Link>
         </div>
 
-        <div className="relative z-10 space-y-8 max-w-md">
-          <div>
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-red-400 text-xs font-semibold mb-5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Instant Care Readiness
+        <div className="space-y-8 max-w-md">
+          <div className="space-y-4">
+            <span className="inline-block font-mono text-[11px] uppercase tracking-widest text-teal-400">
+              Care Readiness
             </span>
-            <h1 className="text-4xl font-extrabold tracking-tight leading-[1.1] mb-4">
-              Prepare your emergency profile before you need it.
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+              Prepare your emergency profile before urgent care is needed.
             </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              Your patient account connects blood group details, contacts, appointments, and emergency requests with verified regional hospitals.
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              Your account links emergency contacts, allergy records, hospital bookings, and scheduled care with authorized clinicians.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-3">
-            {onboardingHighlights.map((item) => (
-              <div key={item} className="flex items-start gap-3 text-sm text-zinc-200">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{item}</span>
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] divide-y divide-white/10">
+            {onboardingSteps.map((item) => (
+              <div key={item.code} className="p-3.5 flex items-start gap-3 text-sm text-zinc-200">
+                <span className="font-mono text-xs text-teal-400 mt-0.5 shrink-0">{item.code}</span>
+                <span>{item.text}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between text-xs text-zinc-500 border-t border-white/[0.08] pt-6">
+        <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-white/10 pt-6">
           <span>Emergency Helpline: 108</span>
-          <Link href="/about" className="text-zinc-300 hover:text-white transition-colors">
-            About MedEmergency &rarr;
+          <Link href="/privacy" className="text-zinc-300 hover:underline">
+            Privacy Policy
           </Link>
         </div>
       </aside>
@@ -154,24 +133,22 @@ export default function RegisterPage() {
       <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
         <div className="flex items-center justify-between gap-4">
           <Link href="/" className="lg:hidden inline-flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center">
-              <Heart className="w-4 h-4 text-white" fill="currentColor" />
+            <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+              <HeartPulse className="w-4 h-4" />
             </div>
-            <span className="text-lg font-bold tracking-tight">
-              Med<span className="text-red-500">Emergency</span>
-            </span>
+            <span className="text-base font-bold tracking-tight">MedEmergency</span>
           </Link>
 
           <div className="ml-auto flex items-center gap-2.5">
             <div className="inline-flex p-0.5 rounded-lg bg-secondary border border-border text-xs">
-              <span className="px-2.5 py-1 rounded-md bg-background text-foreground font-medium shadow-xs">
+              <span className="px-2.5 py-1 rounded-md bg-card text-foreground font-medium">
                 Patient
               </span>
               <Link
                 href="/staff/login"
-                className="px-2.5 py-1 rounded-md text-muted-foreground hover:text-emerald-400 transition-colors"
+                className="px-2.5 py-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
               >
-                Staff Portal
+                Staff &amp; Admin
               </Link>
             </div>
             <ThemeToggle />
@@ -180,7 +157,7 @@ export default function RegisterPage() {
 
         <div className="w-full max-w-[420px] mx-auto py-8">
           <div className="mb-7">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-red-400 mb-2">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-primary mb-2">
               Patient Registration
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">
@@ -204,7 +181,7 @@ export default function RegisterPage() {
                   placeholder="Rohan Verma"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="pl-10 h-11 rounded-xl"
+                  className="pl-10 h-11 rounded-lg"
                   required
                 />
               </div>
@@ -223,7 +200,7 @@ export default function RegisterPage() {
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10 h-11 rounded-xl"
+                    className="pl-10 h-11 rounded-lg"
                     required
                   />
                 </div>
@@ -241,7 +218,7 @@ export default function RegisterPage() {
                     placeholder="+91-9876543210"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="pl-10 h-11 rounded-xl"
+                    className="pl-10 h-11 rounded-lg"
                     required
                   />
                 </div>
@@ -254,7 +231,7 @@ export default function RegisterPage() {
                   Password
                 </Label>
                 {!passwordValid && (
-                  <span className="text-[11px] text-amber-400">Min 6 characters</span>
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400">Min 6 characters</span>
                 )}
               </div>
               <div className="relative">
@@ -265,7 +242,7 @@ export default function RegisterPage() {
                   placeholder="Create password (6+ chars)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 pr-10 h-11 rounded-xl"
+                  className="pl-10 pr-10 h-11 rounded-lg"
                   required
                 />
                 <button
@@ -285,7 +262,7 @@ export default function RegisterPage() {
                   Confirm Password
                 </Label>
                 {!passwordsMatch && (
-                  <span className="text-[11px] text-red-400">Passwords do not match</span>
+                  <span className="text-[11px] text-red-600 dark:text-red-400">Passwords do not match</span>
                 )}
               </div>
               <div className="relative">
@@ -297,7 +274,7 @@ export default function RegisterPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   aria-invalid={!passwordsMatch}
-                  className="pl-10 h-11 rounded-xl"
+                  className="pl-10 h-11 rounded-lg"
                   required
                 />
               </div>
@@ -306,22 +283,15 @@ export default function RegisterPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold shadow-sm shadow-red-600/20 mt-2"
+              className="w-full h-11 rounded-lg font-semibold mt-2"
             >
-              {isLoading ? (
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  Create Patient Account
-                  <ArrowRight className="w-4 h-4 ml-1" />
-                </>
-              )}
+              {isLoading ? "Creating account..." : "Create Patient Account"}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login" className="text-foreground font-semibold hover:text-red-400 transition-colors">
+            <Link href="/login" className="text-foreground font-semibold hover:text-primary transition-colors">
               Sign in
             </Link>
           </p>
@@ -329,7 +299,7 @@ export default function RegisterPage() {
 
         <div className="text-center text-xs text-muted-foreground">
           Need urgent medical dispatch?{" "}
-          <Link href="/emergency" className="text-red-400 font-semibold hover:underline inline-flex items-center gap-1">
+          <Link href="/emergency" className="text-red-700 dark:text-red-400 font-semibold hover:underline inline-flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />
             Trigger SOS directly
           </Link>

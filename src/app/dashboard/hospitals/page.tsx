@@ -23,6 +23,7 @@ import {
   Route as RouteIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ClinicalMap } from "@/components/map/ClinicalMap";
 import { useAuthStore } from "@/lib/store";
 import { apiFetch } from "@/lib/api";
 import type { Hospital, BedBooking, WardRates, WardType, HospitalDirections } from "@/lib/types";
@@ -339,7 +340,7 @@ export default function HospitalsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "nearest" | "price_asc" | "beds_desc")}
-              className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm focus:border-red-500/50 focus:outline-none"
+              className="px-3 py-2 rounded-lg bg-card border border-border text-sm text-foreground focus:outline-none"
             >
               <option value="nearest">Nearest First</option>
               <option value="price_asc">Lowest Tariff First</option>
@@ -352,14 +353,14 @@ export default function HospitalsPage() {
                 setSearchRadius(Number(e.target.value));
                 fetchNearbyHospitals();
               }}
-              className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm focus:border-red-500/50 focus:outline-none"
+              className="px-3 py-2 rounded-lg bg-card border border-border text-sm text-foreground focus:outline-none"
             >
               <option value={2000}>2 km</option>
               <option value={5000}>5 km</option>
               <option value={10000}>10 km</option>
               <option value={20000}>20 km</option>
             </select>
-            <Button onClick={fetchNearbyHospitals} variant="outline" className="rounded-xl gap-2">
+            <Button onClick={fetchNearbyHospitals} variant="outline" className="rounded-lg gap-2">
               <Search className="w-4 h-4" />
               Refresh
             </Button>
@@ -367,11 +368,50 @@ export default function HospitalsPage() {
         </div>
       </motion.div>
 
+      {!loading && hospitals.length > 0 && !directionsTarget && (
+        <div className="clinical-surface p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-mono uppercase tracking-wider text-primary font-semibold">
+              Live Hospital Network Map ({sortedHospitals.length} centers)
+            </span>
+            <span>Select any hospital pin for bed count and details</span>
+          </div>
+          <ClinicalMap
+            center={[userCoords?.lat ?? hospitals[0].latitude ?? 31.326, userCoords?.lng ?? hospitals[0].longitude ?? 75.5762]}
+            zoom={12}
+            markers={[
+              ...(userCoords
+                ? [
+                    {
+                      id: "user-gps",
+                      lat: userCoords.lat,
+                      lng: userCoords.lng,
+                      title: "Your Location",
+                      tone: "patient" as const,
+                    },
+                  ]
+                : []),
+              ...sortedHospitals
+                .filter((h) => typeof h.latitude === "number" && typeof h.longitude === "number")
+                .map((h) => ({
+                  id: String(h.id),
+                  lat: h.latitude,
+                  lng: h.longitude,
+                  title: h.name,
+                  subtitle: `${h.availableBeds ?? 0}/${h.totalBeds ?? 0} beds free`,
+                  tone: "hospital" as const,
+                })),
+            ]}
+            heightClass="h-64"
+          />
+        </div>
+      )}
+
       {directionsTarget && (
-        <div ref={directionsRef} className="glass-card p-6 border-blue-500/35 space-y-5 scroll-mt-24">
+        <div ref={directionsRef} className="clinical-surface p-6 border-primary/35 space-y-5 scroll-mt-24">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-medium mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary border border-border text-primary text-xs font-medium mb-2">
                 <RouteIcon className="w-3.5 h-3.5" />
                 In-App Navigation &amp; Route Guide
               </div>
@@ -384,16 +424,16 @@ export default function HospitalsPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl bg-white/5 border border-white/10 p-1">
+              <div className="inline-flex rounded-lg bg-secondary border border-border p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setDirectionsMode("driving");
                     void fetchDirectionsRoute(directionsTarget, "driving", userCoords);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     directionsMode === "driving"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -406,9 +446,9 @@ export default function HospitalsPage() {
                     setDirectionsMode("walking");
                     void fetchDirectionsRoute(directionsTarget, "walking", userCoords);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     directionsMode === "walking"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -490,14 +530,29 @@ export default function HospitalsPage() {
               </div>
 
               <div className="lg:col-span-5 flex flex-col gap-3">
-                <div className="rounded-xl overflow-hidden border border-white/10 bg-black/30 h-56">
-                  <iframe
-                    title={`Map location of ${directionsTarget.name}`}
-                    src={directionsData.osmEmbedUrl}
-                    className="w-full h-full border-0"
-                    loading="lazy"
-                  />
-                </div>
+                <ClinicalMap
+                  center={[directionsTarget.latitude, directionsTarget.longitude]}
+                  zoom={13}
+                  markers={[
+                    {
+                      id: "origin",
+                      lat: directionsData.origin.lat,
+                      lng: directionsData.origin.lng,
+                      title: directionsData.originSource === "gps" ? "Your Location" : "City Reference",
+                      tone: "patient",
+                    },
+                    {
+                      id: "dest",
+                      lat: directionsTarget.latitude,
+                      lng: directionsTarget.longitude,
+                      title: directionsTarget.name,
+                      subtitle: directionsTarget.address,
+                      tone: "hospital",
+                    },
+                  ]}
+                  routeCoordinates={directionsData.routeCoordinates || []}
+                  heightClass="h-60"
+                />
 
                 <div className="grid grid-cols-2 gap-2">
                   <a
@@ -506,7 +561,7 @@ export default function HospitalsPage() {
                     rel="noopener noreferrer"
                     className="inline-flex"
                   >
-                    <Button type="button" size="sm" className="w-full rounded-xl gap-1.5 bg-red-600 hover:bg-red-500">
+                    <Button type="button" size="sm" variant="outline" className="w-full rounded-lg gap-1.5">
                       <ExternalLink className="w-3.5 h-3.5" />
                       Google Maps
                     </Button>
@@ -521,14 +576,14 @@ export default function HospitalsPage() {
                       );
                       toast.success("Hospital coordinates copied");
                     }}
-                    className="rounded-xl gap-1.5"
+                    className="rounded-lg gap-1.5"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     Copy GPS
                   </Button>
                   {directionsTarget.phone && (
                     <a href={`tel:${directionsTarget.phone}`} className="inline-flex">
-                      <Button type="button" size="sm" variant="outline" className="w-full rounded-xl gap-1.5">
+                      <Button type="button" size="sm" variant="outline" className="w-full rounded-lg gap-1.5">
                         <Phone className="w-3.5 h-3.5" />
                         Call Hospital
                       </Button>
@@ -539,7 +594,7 @@ export default function HospitalsPage() {
                       type="button"
                       size="sm"
                       onClick={() => setBookingHospital(directionsTarget.hospitalRef!)}
-                      className="rounded-xl gap-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white"
+                      className="rounded-lg gap-1.5"
                     >
                       <BedDouble className="w-3.5 h-3.5" />
                       Book Bed Here
@@ -672,12 +727,12 @@ export default function HospitalsPage() {
               <Button
                 type="submit"
                 disabled={submittingBooking}
-                className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 gap-2"
+                className="rounded-lg gap-2"
               >
                 {submittingBooking ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarCheck className="w-4 h-4" />}
                 Confirm Bed Booking
               </Button>
-              <Button type="button" variant="outline" onClick={() => setBookingHospital(null)} className="rounded-xl">
+              <Button type="button" variant="outline" onClick={() => setBookingHospital(null)} className="rounded-lg">
                 Cancel
               </Button>
             </div>
@@ -687,29 +742,26 @@ export default function HospitalsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-12 h-12 animate-spin text-red-400" />
+          <Loader2 className="w-10 h-10 animate-spin text-primary" />
         </div>
       ) : hospitals.length === 0 ? (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-12 text-center">
-          <Building2 className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+        <div className="clinical-surface p-12 text-center">
+          <Building2 className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
           <h3 className="text-xl font-semibold mb-2">No Hospitals Found</h3>
-        </motion.div>
+        </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-6">
-          {sortedHospitals.map((hospital, i) => {
+          {sortedHospitals.map((hospital) => {
             const rates = getHospitalRates(hospital);
             const startingRate = getStartingRate(hospital);
             return (
-            <motion.div
+            <div
               key={hospital.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
-              className="glass-card p-6 hover:border-red-500/30 transition-all"
+              className="clinical-surface p-6"
             >
               <div className="flex items-start gap-4">
-                <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
-                  <Building2 className="w-8 h-8 text-white" />
+                <div className="w-12 h-12 rounded-lg flex-shrink-0 bg-secondary border border-border flex items-center justify-center">
+                  <Building2 className="w-6 h-6 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-lg mb-2 truncate">{hospital.name}</h3>
@@ -718,57 +770,56 @@ export default function HospitalsPage() {
                     <span className="line-clamp-2">{hospital.address}</span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
                     {hospital.rating > 0 && (
-                      <div className="flex items-center gap-1">
-                        <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
+                      <div className="flex items-center gap-1 text-xs">
+                        <Star className="w-3.5 h-3.5 text-amber-500" fill="currentColor" />
                         <span className="font-medium">{hospital.rating.toFixed(1)}</span>
                       </div>
                     )}
                     {hospital.isEmergencyAvailable && (
-                      <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-medium">
-                        Open Now
+                      <span className="px-2 py-0.5 rounded-md bg-secondary border border-border text-primary text-xs font-medium">
+                        24/7 ER
                       </span>
                     )}
                     {typeof hospital.distance === "number" && (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/10 text-foreground text-xs font-medium tabular-nums">
-                        <MapPin className="w-3 h-3 text-red-400" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary border border-border text-foreground text-xs font-medium tabular-nums">
+                        <MapPin className="w-3 h-3 text-red-600" />
                         {hospital.distance.toFixed(1)} km
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-medium tabular-nums">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-secondary border border-border text-primary text-xs font-medium tabular-nums">
                       <IndianRupee className="w-3 h-3" />
                       From &#8377;{formatInr(startingRate)}/day
                     </span>
                     {typeof hospital.totalBeds === "number" && (
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-medium ${
                           (hospital.availableBeds ?? 0) > 10
-                            ? "bg-blue-500/20 text-blue-300"
+                            ? "bg-secondary border-primary/30 text-primary"
                             : (hospital.availableBeds ?? 0) > 0
-                            ? "bg-amber-500/20 text-amber-300"
-                            : "bg-red-500/20 text-red-400"
+                            ? "bg-secondary border-amber-600/30 text-amber-700 dark:text-amber-400"
+                            : "bg-secondary border-red-600/30 text-red-700 dark:text-red-400"
                         }`}
                       >
                         <BedDouble className="w-3.5 h-3.5" />
-                        {hospital.availableBeds ?? 0} / {hospital.totalBeds} Beds Free
+                        {hospital.availableBeds ?? 0} / {hospital.totalBeds} Free
                       </span>
                     )}
                   </div>
 
                   {typeof hospital.totalBeds === "number" && hospital.totalBeds > 0 && (
-                    <div className="mb-4 p-3 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
+                    <div className="mb-4 p-3 rounded-lg bg-secondary border border-border space-y-2.5">
                       <div>
                         <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="text-muted-foreground">Hospital Bed Capacity</span>
-                          <span className="font-medium text-foreground">
-                            {hospital.availableBeds ?? 0} available &bull;{" "}
-                            {Math.max(0, hospital.totalBeds - (hospital.availableBeds ?? 0))} occupied ({hospital.totalBeds} total)
+                          <span className="text-muted-foreground">Bed Capacity</span>
+                          <span className="font-medium text-foreground tabular-nums">
+                            {hospital.availableBeds ?? 0} available ({hospital.totalBeds} total)
                           </span>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div className="w-full h-1.5 rounded-full bg-border overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400"
+                            className="h-full rounded-full bg-primary"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -778,9 +829,9 @@ export default function HospitalsPage() {
                           />
                         </div>
                       </div>
-                      <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-white/10 text-center">
+                      <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-border text-center">
                         {WARD_OPTIONS.map((w) => (
-                          <div key={w.value} className="rounded-lg bg-white/[0.03] px-1.5 py-1">
+                          <div key={w.value} className="rounded-md bg-card border border-border/60 px-1.5 py-1">
                             <div className="text-[10px] text-muted-foreground">{w.shortLabel}</div>
                             <div className="text-[11px] font-semibold text-foreground tabular-nums">
                               &#8377;{formatInr(rates[w.value])}
@@ -797,7 +848,7 @@ export default function HospitalsPage() {
                         size="sm"
                         disabled={(hospital.availableBeds ?? 0) <= 0}
                         onClick={() => setBookingHospital(hospital)}
-                        className="flex-1 rounded-lg gap-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white"
+                        className="flex-1 rounded-lg gap-1.5"
                       >
                         <BedDouble className="w-4 h-4" />
                         Book Bed
@@ -814,6 +865,7 @@ export default function HospitalsPage() {
                     {hospital.latitude && hospital.longitude && (
                       <Button
                         size="sm"
+                        variant="outline"
                         onClick={() =>
                           void openDirectionsPanel({
                             id: hospital.id,
@@ -825,7 +877,7 @@ export default function HospitalsPage() {
                             hospitalRef: hospital,
                           })
                         }
-                        className="flex-1 rounded-lg gap-2 bg-gradient-to-r from-red-600 to-red-500"
+                        className="flex-1 rounded-lg gap-2"
                       >
                         <Navigation className="w-4 h-4" />
                         Directions
@@ -834,7 +886,7 @@ export default function HospitalsPage() {
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
             );
           })}
         </div>

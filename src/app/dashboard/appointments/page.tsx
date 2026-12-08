@@ -248,7 +248,7 @@ export default function AppointmentsPage() {
         </div>
         <Button
           onClick={() => setShowForm(true)}
-          className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 gap-2"
+          className="rounded-lg gap-2"
         >
           <Plus className="w-4 h-4" />
           Book Appointment
@@ -371,7 +371,7 @@ export default function AppointmentsPage() {
               <Button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 gap-2"
+                className="rounded-lg gap-2"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 {editingId ? "Update Appointment" : "Book Appointment"}
@@ -394,7 +394,7 @@ export default function AppointmentsPage() {
           </p>
           <Button
             onClick={() => setShowForm(true)}
-            className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 gap-2"
+            className="rounded-lg gap-2"
           >
             <Plus className="w-4 h-4" />
             Book Your First Appointment
@@ -415,8 +415,8 @@ export default function AppointmentsPage() {
                     className="glass-card p-5"
                   >
                     <div className="flex flex-col md:flex-row md:items-center gap-4">
-                      <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center flex-shrink-0">
-                        <User className="w-7 h-7 text-white" />
+                      <div className="w-11 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center flex-shrink-0">
+                        <User className="w-5 h-5 text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-4">

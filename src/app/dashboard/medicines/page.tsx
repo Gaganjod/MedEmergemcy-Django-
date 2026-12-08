@@ -107,7 +107,7 @@ export default function MedicinesPage() {
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:border-red-500/50 focus:outline-none text-sm"
               />
             </div>
-            <Button type="submit" className="rounded-xl bg-gradient-to-r from-red-600 to-red-500">
+            <Button type="submit" className="rounded-lg">
               Search
             </Button>
           </form>

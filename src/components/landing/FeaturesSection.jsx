@@ -1,178 +1,198 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-  Ambulance,
-  ArrowUpRight,
-  Brain,
-  Building2,
-  CalendarCheck,
-  ClipboardList,
-  Droplets,
-  FileText,
-  ShieldCheck,
-} from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-const primaryCapabilities = [
-  {
-    icon: Ambulance,
-    eyebrow: "Real-Time Dispatch",
-    title: "Staff-Approved SOS & Live Ambulance Telemetry",
-    description:
-      "Patients trigger GPS emergency requests in seconds while hospital coordinators triage priority, assign ALS/BLS units, and broadcast live arrival ETAs.",
-    href: "/emergency",
-    cta: "Open SOS Dispatcher",
-    highlights: ["5-tap silent SOS mode", "3-second status polling", "Direct 108 fallback"],
-  },
-  {
-    icon: Building2,
-    eyebrow: "Bed & Ward Inventory",
-    title: "Hospital Directory & Atomic Ward Reservations",
-    description:
-      "Compare live bed capacity across Jalandhar & Phagwara hospitals, inspect transparent daily INR ward rates, and reserve General, Oxygen, ER, or ICU beds.",
-    href: "/dashboard/hospitals",
-    cta: "Explore Hospital Network",
-    highlights: ["Turn-by-turn OSRM routing", "Live ICU & ER counts", "Instant booking codes"],
-  },
+const wardTiers = [
+  { ward: "General Ward", scope: "Monitored inpatient recovery bed", route: "/dashboard/hospitals" },
+  { ward: "Oxygen Support", scope: "Continuous oxygen line monitoring", route: "/dashboard/hospitals" },
+  { ward: "Emergency Bay", scope: "Immediate trauma and acute stabilization", route: "/emergency" },
+  { ward: "Intensive Care (ICU)", scope: "Critical care and ventilator readiness", route: "/dashboard/hospitals" },
 ];
 
-const secondaryCapabilities = [
+const triageCategories = [
+  "Cardiac / Chest Pain",
+  "Road Trauma / Accident",
+  "Breathing Distress",
+  "Stroke Symptoms",
+  "Severe Burns",
+  "Acute Poisoning",
+  "Maternity Emergency",
+  "Other Urgent Condition",
+];
+
+const portalWorkspaces = [
   {
-    icon: CalendarCheck,
-    title: "Specialist Appointments",
-    description: "Book OPD consultations that route directly to hospital staff for confirmation.",
-    href: "/dashboard/appointments",
+    code: "01",
+    role: "Patient Care Portal",
+    summary:
+      "Trigger emergency alerts, reserve hospital beds, upload PDF or image lab reports, review doctor prescriptions, log daily vitals, and manage dose reminders.",
+    href: "/login",
+    cta: "Open Patient Sign In",
   },
   {
-    icon: ShieldCheck,
-    title: "Medical Staff Command",
-    description: "Role-isolated workspace for triage classification, fleet dispatch, and ward control.",
+    code: "02",
+    role: "Medical Staff Command",
+    summary:
+      "Review pending emergency requests, assign clinical priority levels, dispatch available ambulances, admit bed reservations, and confirm OPD appointments.",
     href: "/staff/login",
+    cta: "Open Staff Portal",
   },
   {
-    icon: ClipboardList,
-    title: "Prescriptions & Pharmacy",
-    description: "Access verified digital prescriptions, stock availability, and dosage schedules.",
-    href: "/dashboard/prescriptions",
-  },
-  {
-    icon: Droplets,
-    title: "Blood Bank & Donors",
-    description: "Locate blood inventory by group and connect with verified volunteer donors.",
-    href: "/dashboard/blood-bank",
-  },
-  {
-    icon: Brain,
-    title: "Symptom Triage Assistant",
-    description: "Evaluate acute symptoms quickly to match urgency levels with specialist care.",
-    href: "/dashboard/symptoms",
-  },
-  {
-    icon: FileText,
-    title: "Health Records & Vitals",
-    description: "Track heart rate, blood pressure, lab reports, and daily medication adherence.",
-    href: "/dashboard/records",
+    code: "03",
+    role: "System Administration",
+    summary:
+      "Manage user and clinical staff accounts, register ambulance fleet units, maintain blood bank inventory records, and review system audit activity.",
+    href: "/admin",
+    cta: "Open Admin Workspace",
   },
 ];
 
 export function FeaturesSection() {
   return (
-    <section className="py-24 relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mb-14">
-          <p className="font-mono text-xs uppercase tracking-widest text-red-400 mb-3">
-            Platform Architecture
+    <section className="py-20 bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20">
+        {/* Section Heading */}
+        <div className="max-w-2xl">
+          <p className="font-mono text-xs uppercase tracking-widest text-primary mb-2.5">
+            Core Clinical Workflows
           </p>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-4">
-            Built for critical minutes
-            <br />
-            <span className="text-muted-foreground">and everyday clinical care.</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
+            Structured around real hospital operations
           </h2>
-          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-            Every workflow connects patients, ambulances, blood banks, and hospital staff on a unified operational layer.
+          <p className="text-muted-foreground leading-relaxed">
+            Every workflow connects patients directly to clinical staff queues and persisted hospital inventory without manual relay calls.
           </p>
         </div>
 
-        {/* Flagship 2-column Bento row */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-6">
-          {primaryCapabilities.map((item, idx) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.4, delay: idx * 0.08 }}
-            >
-              <Link href={item.href} className="block h-full group">
-                <div className="glass-card p-7 sm:p-8 h-full flex flex-col justify-between transition-all duration-200 hover:border-foreground/20">
-                  <div>
-                    <div className="flex items-center justify-between gap-4 mb-6">
-                      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-xs font-medium text-muted-foreground">
-                        <item.icon className="w-3.5 h-3.5 text-red-400" />
-                        {item.eyebrow}
-                      </span>
-                      <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                    </div>
-
-                    <h3 className="text-xl sm:text-2xl font-bold tracking-tight mb-3 group-hover:text-red-400 transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mb-6">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-5 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-2">
-                      {item.highlights.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2.5 py-1 rounded-md bg-secondary/70 border border-border/80 text-xs text-muted-foreground"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                    <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1">
-                      {item.cta}
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </div>
+        {/* Workflow Block 1: Asymmetric Emergency Dispatch Spec */}
+        <div className="grid lg:grid-cols-12 gap-8 items-start border-t border-border pt-12">
+          <div className="lg:col-span-5 space-y-4">
+            <span className="font-mono text-xs uppercase tracking-wider text-red-700 dark:text-red-400">
+              Emergency Dispatch
+            </span>
+            <h3 className="text-2xl font-bold tracking-tight">
+              Staff-reviewed SOS triage with optional silent dispatch
+            </h3>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Patients can submit urgent requests in seconds using browser geolocation, contact phone details, and critical symptom notes, or trigger a five-tap silent SOS request without unlocking forms. Medical staff classify priority and assign an available ambulance unit from their live queue.
+            </p>
+            <div className="pt-2">
+              <Link href="/emergency">
+                <Button variant="outline" className="rounded-lg">
+                  Open Emergency Request Page
+                </Button>
               </Link>
-            </motion.div>
-          ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 clinical-surface p-6">
+            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
+              <span className="text-sm font-semibold">Supported Triage Categories</span>
+              <span className="font-mono text-xs text-muted-foreground">8 incident classifications</span>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              {triageCategories.map((category, index) => (
+                <div
+                  key={category}
+                  className="px-3.5 py-2.5 rounded-lg bg-secondary border border-border flex items-center justify-between text-xs font-medium"
+                >
+                  <span>{category}</span>
+                  <span className="font-mono text-muted-foreground">
+                    0{index + 1}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* Supporting 6-tile precision grid */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {secondaryCapabilities.map((item, idx) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.35, delay: idx * 0.04 }}
-            >
-              <Link href={item.href} className="block h-full group">
-                <div className="clinical-surface p-6 h-full transition-all duration-200 hover:border-foreground/20 hover:bg-accent/30">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center text-foreground group-hover:border-red-500/30 group-hover:text-red-400 transition-colors">
-                      <item.icon className="w-5 h-5" />
-                    </div>
-                    <ArrowUpRight className="w-4 h-4 text-muted-foreground/60 group-hover:text-foreground transition-colors" />
+        {/* Workflow Block 2: Asymmetric Ward Capacity & Tariff Spec */}
+        <div className="grid lg:grid-cols-12 gap-8 items-start border-t border-border pt-12">
+          <div className="lg:col-span-7 clinical-surface overflow-hidden order-2 lg:order-1">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+              <span className="text-sm font-semibold">Ward Reservation Tiers</span>
+              <span className="font-mono text-xs text-muted-foreground">Server-verified hospital tariffs</span>
+            </div>
+            <div className="divide-y divide-border">
+              {wardTiers.map((tier) => (
+                <div
+                  key={tier.ward}
+                  className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-sm font-semibold">{tier.ward}</div>
+                    <div className="text-xs text-muted-foreground">{tier.scope}</div>
                   </div>
-                  <h3 className="text-base font-semibold mb-1.5 group-hover:text-foreground">
-                    {item.title}
-                  </h3>
+                  <Link
+                    href={tier.route}
+                    className="text-xs font-medium text-primary hover:underline shrink-0"
+                  >
+                    Check availability
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-4 order-1 lg:order-2">
+            <span className="font-mono text-xs uppercase tracking-wider text-primary">
+              Hospital Discovery &amp; Beds
+            </span>
+            <h3 className="text-2xl font-bold tracking-tight">
+              Atomic bed reservations with turn-by-turn OpenStreetMap routing
+            </h3>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Search partner hospitals sorted by distance, available capacity, or starting daily tariff. Reservations lock hospital rates on the server, decrement open bed inventory atomically, and render driving or walking routes on an interactive map.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link href="/dashboard/hospitals">
+                <Button className="rounded-lg">Explore Hospitals</Button>
+              </Link>
+              <Link href="/dashboard/blood-bank">
+                <Button variant="outline" className="rounded-lg">
+                  Blood Bank Directory
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Workflow Block 3: Ruled 3-Role Platform Index */}
+        <div className="border-t border-border pt-12">
+          <div className="mb-8 max-w-xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground mb-2">
+              Role-Separated Portals
+            </p>
+            <h3 className="text-2xl font-bold tracking-tight">
+              Three workspaces built for patients, clinicians, and administrators
+            </h3>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {portalWorkspaces.map((item) => (
+              <div
+                key={item.code}
+                className="clinical-surface p-6 flex flex-col justify-between gap-6"
+              >
+                <div className="space-y-3">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    PORTAL {item.code}
+                  </span>
+                  <h4 className="text-lg font-bold">{item.role}</h4>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    {item.description}
+                    {item.summary}
                   </p>
                 </div>
-              </Link>
-            </motion.div>
-          ))}
+
+                <div>
+                  <Link href={item.href}>
+                    <Button variant="outline" size="sm" className="rounded-lg">
+                      {item.cta}
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

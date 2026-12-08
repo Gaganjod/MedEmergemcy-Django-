@@ -2,9 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Calendar, Pill, Stethoscope } from "lucide-react";
+import { Calendar, Pill } from "lucide-react";
 
 const SPECIALTIES = [
   "All",
@@ -16,41 +15,12 @@ const SPECIALTIES = [
   "Mental Wellness",
 ];
 
-const FALLBACK_DOCTORS = [
-  {
-    id: "1",
-    name: "Dr. A. Sharma",
-    specialty: "General Physician",
-    availabilityStatus: "Next available",
-    hospitalName: "NHS Hospital (Super Speciality)",
-    consultationFee: 400,
-    experienceYears: 11,
-  },
-  {
-    id: "2",
-    name: "Dr. R. Mehta",
-    specialty: "Dermatology",
-    availabilityStatus: "Queue updates",
-    hospitalName: "SGL Charitable Hospital",
-    consultationFee: 600,
-    experienceYears: 9,
-  },
-  {
-    id: "3",
-    name: "Dr. S. Iyer",
-    specialty: "Cardiology",
-    availabilityStatus: "Follow-ups",
-    hospitalName: "Patel Hospital, Jalandhar",
-    consultationFee: 900,
-    experienceYears: 15,
-  },
-];
-
 export function SpecialistCareSection() {
   const [selectedSpecialty, setSelectedSpecialty] = useState("All");
-  const [doctors, setDoctors] = useState(FALLBACK_DOCTORS);
+  const [doctors, setDoctors] = useState([]);
 
   useEffect(() => {
+    let active = true;
     const qs =
       selectedSpecialty && selectedSpecialty !== "All"
         ? `?specialty=${encodeURIComponent(selectedSpecialty)}`
@@ -58,29 +28,33 @@ export function SpecialistCareSection() {
     fetch(`/api/doctors${qs}`)
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.doctors) && data.doctors.length > 0) {
-          setDoctors(data.doctors.slice(0, 3));
+        if (!active) return;
+        if (data.success && Array.isArray(data.doctors)) {
+          setDoctors(data.doctors.slice(0, 4));
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [selectedSpecialty]);
 
   return (
-    <section className="py-24 relative">
+    <section className="py-20 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-5 space-y-5">
-            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+            <p className="font-mono text-xs uppercase tracking-widest text-primary">
               Specialist Directory
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              Specialist care, organized for speed.
+              Filter verified doctors by department
             </h2>
             <p className="text-muted-foreground leading-relaxed">
-              Filter by medical department, review verified availability, and book an appointment with live queue visibility.
+              Browse active OPD consultants, review hospital affiliations and fee tariffs, and submit appointment requests that route directly to hospital staff for confirmation.
             </p>
 
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-1">
               {SPECIALTIES.map((spec) => {
                 const active = selectedSpecialty === spec;
                 return (
@@ -88,10 +62,10 @@ export function SpecialistCareSection() {
                     key={spec}
                     type="button"
                     onClick={() => setSelectedSpecialty(spec)}
-                    className={`relative px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                       active
-                        ? "border-emerald-500/40 text-emerald-300 bg-emerald-500/10"
-                        : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary"
                     }`}
                   >
                     {spec}
@@ -100,35 +74,29 @@ export function SpecialistCareSection() {
               })}
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-4">
+            <div className="flex flex-wrap gap-3 pt-3">
               <Link href="/dashboard/specialists">
-                <Button className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white gap-2">
+                <Button className="rounded-lg gap-2">
                   <Calendar className="w-4 h-4" />
-                  Book Specialist
+                  All Specialists
                 </Button>
               </Link>
               <Link href="/dashboard/medicines">
-                <Button variant="outline" className="rounded-xl gap-2">
+                <Button variant="outline" className="rounded-lg gap-2">
                   <Pill className="w-4 h-4" />
-                  Medicine Catalog
+                  Medicine Directory
                 </Button>
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-7 space-y-3">
-            {doctors.map((doc, idx) => (
-              <motion.div
-                key={doc.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.04 }}
-                className="clinical-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-foreground/20 transition-colors"
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                    <Stethoscope className="w-5 h-5" />
-                  </div>
+          <div className="lg:col-span-7 clinical-surface divide-y divide-border overflow-hidden">
+            {doctors.length > 0 ? (
+              doctors.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-semibold text-base">{doc.name}</h3>
@@ -138,26 +106,28 @@ export function SpecialistCareSection() {
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 truncate">
                       {doc.hospitalName || "Partner Care Network"}
-                      {doc.experienceYears ? ` • ${doc.experienceYears} yrs exp` : ""}
-                      {doc.consultationFee ? ` • ₹${doc.consultationFee} OPD` : ""}
+                      {doc.experienceYears ? ` | ${doc.experienceYears} yrs experience` : ""}
+                      {doc.consultationFee ? ` | ₹${doc.consultationFee} consultation` : ""}
                     </p>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    {doc.availabilityStatus}
-                  </span>
-                  <Link href="/dashboard/appointments">
-                    <Button size="sm" variant="ghost" className="gap-1">
-                      Book
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </Link>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-secondary border border-border text-primary font-medium">
+                      {doc.availabilityStatus}
+                    </span>
+                    <Link href="/dashboard/appointments">
+                      <Button size="sm" variant="outline" className="rounded-md text-xs">
+                        Book Visit
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
-              </motion.div>
-            ))}
+              ))
+            ) : (
+              <div className="p-8 text-center text-sm text-muted-foreground">
+                Loading specialist roster from hospital directory...
+              </div>
+            )}
           </div>
         </div>
       </div>

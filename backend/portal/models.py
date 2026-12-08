@@ -283,6 +283,10 @@ class MedicalRecord(models.Model):
     hospital = models.CharField(max_length=200, blank=True, default="")
     notes = models.TextField(blank=True, default="")
     file_url = models.CharField(max_length=500, blank=True, default="")
+    attachment_name = models.CharField(max_length=255, blank=True, default="")
+    attachment_mime = models.CharField(max_length=120, blank=True, default="")
+    attachment_size = models.IntegerField(default=0)
+    attachment_data = models.BinaryField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -544,3 +548,70 @@ class BloodRequest(models.Model):
 
     def __str__(self):
         return f"{self.blood_type} ({self.units_needed}u) - {self.hospital_name} ({self.status})"
+
+
+class BloodBankCenter(models.Model):
+    """Verified regional blood bank inventory persisted in ORM and synced to MongoDB MedicalDjango."""
+
+    code = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=200)
+    address = models.TextField()
+    phone = models.CharField(max_length=40)
+    email = models.EmailField(blank=True, default="")
+    category = models.CharField(max_length=50, default="Hospital")
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    stock_units = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    last_verified_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.category})"
+
+
+class BloodCamp(models.Model):
+    """Regional blood donation drives persisted in ORM and synced to MongoDB MedicalDjango."""
+
+    camp_code = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=200)
+    venue = models.TextField()
+    phone = models.CharField(max_length=40)
+    conducted_by = models.CharField(max_length=160)
+    organized_by = models.CharField(max_length=160)
+    time_window = models.CharField(max_length=60, default="09:00-17:00")
+    camp_date = models.CharField(max_length=32)
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["camp_date", "name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.camp_date})"
+
+
+class PasswordResetToken(models.Model):
+    """Single-use password reset token with expiration."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_reset_tokens")
+    token_hash = models.CharField(max_length=128, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def is_valid(self) -> bool:
+        return self.used_at is None and self.expires_at > timezone.now()
+
+    def __str__(self):
+        return f"ResetToken({self.user.email}, used={bool(self.used_at)})"

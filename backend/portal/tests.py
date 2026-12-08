@@ -592,7 +592,7 @@ class SyllabusUnitsMVTTests(TestCase):
         health = self.client.get("/api/health").json()
         self.assertEqual(health["sqlite"], "connected")
         self.assertIn("mongo", health)
-        self.assertEqual(health["mongo"]["database"], "medicalPortal")
+        self.assertEqual(health["mongo"]["database"], "MedicalDjango")
 
         # Patient dashboard APIs contain seeded metrics, appointments, records & reminders
         from .authentication import create_jwt_token
@@ -822,10 +822,11 @@ class SyllabusUnitsMVTTests(TestCase):
         self.assertFalse(User.objects.get(email="attacker@demo.com").is_staff)
 
         # 3. Anonymous callers cannot read global emergencies/bed bookings or modify hospitals
-        self.assertEqual(self.client.get("/api/emergency").status_code, 401)
-        self.assertEqual(self.client.get("/api/bed-bookings").status_code, 401)
+        anon_client = self.client_class()
+        self.assertEqual(anon_client.get("/api/emergency").status_code, 401)
+        self.assertEqual(anon_client.get("/api/bed-bookings").status_code, 401)
         self.assertEqual(
-            self.client.post("/api/hospitals", data=json.dumps({"name": "Rogue"}), content_type="application/json").status_code,
+            anon_client.post("/api/hospitals", data=json.dumps({"name": "Rogue"}), content_type="application/json").status_code,
             401,
         )
 
@@ -1079,3 +1080,149 @@ class SyllabusUnitsMVTTests(TestCase):
         booked = booking_resp.json()["booking"]
         self.assertEqual(booked["hospitalLatitude"], hospital.latitude)
         self.assertEqual(booked["hospitalLongitude"], hospital.longitude)
+        self.assertIn("routeCoordinates", body)
+        self.assertGreaterEqual(len(body["routeCoordinates"]), 2)
+
+    def test_cookie_auth_password_reset_record_upload_blood_db_and_admin_rbac(self):
+        """Verify HttpOnly cookie auth, password reset, record file upload isolation, DB blood banks, and /api/admin RBAC."""
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        patient = User.objects.get(email="patient@demo.com")
+        staff = User.objects.get(email="staff@demo.com")
+        admin = User.objects.get(email="admin@demo.com")
+
+        # 1. Login sets HttpOnly cookie & allows authenticated requests without explicit Bearer header
+        cookie_client = self.client_class()
+        login_res = cookie_client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "patient@demo.com", "password": "demo123", "portal": "patient"}),
+            content_type="application/json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.assertIn("med_auth_token", cookie_client.cookies)
+        self.assertEqual(cookie_client.cookies["med_portal"].value, "patient")
+        self.assertEqual(cookie_client.get("/api/profile").status_code, 200)
+
+        # 2. Medical record file upload + owner-isolated file download
+        upload_file = SimpleUploadedFile(
+            "cbc_report.pdf", b"%PDF-1.4 test lab document", content_type="application/pdf"
+        )
+        rec_res = cookie_client.post(
+            "/api/medical-records",
+            {
+                "title": "CBC Diagnostic Scan",
+                "date": "2026-12-08",
+                "type": "lab_report",
+                "doctor": "Dr. A. Sharma",
+                "file": upload_file,
+            },
+        )
+        self.assertEqual(rec_res.status_code, 200)
+        rec_payload = rec_res.json()["record"]
+        self.assertTrue(rec_payload["hasAttachment"])
+        file_url = rec_payload["attachmentUrl"]
+        self.assertTrue(file_url.endswith("/file"))
+        dl_owner = cookie_client.get(file_url)
+        self.assertEqual(dl_owner.status_code, 200)
+        self.assertEqual(dl_owner.content, b"%PDF-1.4 test lab document")
+
+        # Another patient gets 403 Forbidden on this record file
+        User.objects.create_user(
+            email="isolated_patient@test.com",
+            name="Isolated Patient",
+            password="password123",
+            role="patient",
+        )
+        other_client = self.client_class()
+        self.assertEqual(
+            other_client.post(
+                "/api/auth/login",
+                data=json.dumps({"email": "isolated_patient@test.com", "password": "password123"}),
+                content_type="application/json",
+            ).status_code,
+            200,
+        )
+        self.assertEqual(other_client.get(file_url).status_code, 403)
+
+        # Logout clears auth cookies
+        out_res = cookie_client.post("/api/auth/logout")
+        self.assertEqual(out_res.status_code, 200)
+        self.assertEqual(cookie_client.cookies["med_auth_token"].value, "")
+
+        # 3. Single-use password reset token flow
+        with override_settings(DEBUG=True, EMAIL_HOST=""):
+            fp_res = self.client.post(
+                "/api/auth/forgot-password",
+                data=json.dumps({"email": "isolated_patient@test.com"}),
+                content_type="application/json",
+            )
+        self.assertEqual(fp_res.status_code, 200)
+        dev_url = fp_res.json().get("devResetUrl", "")
+        self.assertIn("token=", dev_url)
+        reset_tok = dev_url.split("token=")[-1]
+
+        rp_res = self.client.post(
+            "/api/auth/reset-password",
+            data=json.dumps({"token": reset_tok, "newPassword": "newpassword123"}),
+            content_type="application/json",
+        )
+        self.assertEqual(rp_res.status_code, 200)
+        # Re-using the same token fails
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/reset-password",
+                data=json.dumps({"token": reset_tok, "newPassword": "anotherpassword"}),
+                content_type="application/json",
+            ).status_code,
+            400,
+        )
+        # Login succeeds with updated password
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/login",
+                data=json.dumps({"email": "isolated_patient@test.com", "password": "newpassword123"}),
+                content_type="application/json",
+            ).status_code,
+            200,
+        )
+
+        # 4. PlatformStats & BloodBank verified network fallback (zero synthetic "mock-" IDs)
+        stats_res = self.client.get("/api/platform-stats")
+        self.assertEqual(stats_res.status_code, 200)
+        self.assertEqual(stats_res.json()["stats"]["database"], "MedicalDjango")
+        self.assertGreaterEqual(stats_res.json()["stats"]["hospitals"], 1)
+
+        bb_res = self.client.get("/api/blood-banks?latitude=31.326&longitude=75.576")
+        self.assertEqual(bb_res.status_code, 200)
+        self.assertEqual(bb_res.json()["source"], "verified_network")
+        self.assertGreaterEqual(len(bb_res.json()["bloodBanks"]), 1)
+        self.assertFalse(str(bb_res.json()["bloodBanks"][0]["id"]).startswith("mock-"))
+
+        # 5. Admin RBAC: patient & non-admin doctor receive 403 on /api/admin/*, admin succeeds
+        from .authentication import create_jwt_token
+
+        p_hdr = {"HTTP_AUTHORIZATION": f"Bearer {create_jwt_token(patient)}"}
+        s_hdr = {"HTTP_AUTHORIZATION": f"Bearer {create_jwt_token(staff)}"}
+        a_hdr = {"HTTP_AUTHORIZATION": f"Bearer {create_jwt_token(admin, portal='staff')}"}
+
+        self.assertEqual(self.client.get("/api/admin/overview", **p_hdr).status_code, 403)
+        self.assertEqual(self.client.get("/api/admin/overview", **s_hdr).status_code, 403)
+        adm_ov = self.client.get("/api/admin/overview", **a_hdr)
+        self.assertEqual(adm_ov.status_code, 200)
+        self.assertGreaterEqual(adm_ov.json()["metrics"]["totalUsers"], 3)
+
+        new_staff = self.client.post(
+            "/api/admin/users",
+            data=json.dumps({
+                "name": "Nurse Priya",
+                "email": "priya.staff@test.com",
+                "password": "staffpass123",
+                "role": "hospital",
+            }),
+            content_type="application/json",
+            **a_hdr,
+        )
+        self.assertEqual(new_staff.status_code, 201)
+        self.assertEqual(new_staff.json()["user"]["role"], "hospital")

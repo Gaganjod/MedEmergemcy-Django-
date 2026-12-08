@@ -12,6 +12,7 @@ import {
   Droplets,
   LogOut,
   ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -54,14 +55,14 @@ export function StaffSidebar() {
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">
       <div className="h-16 px-5 border-b border-sidebar-border flex items-center shrink-0">
         <Link href="/staff" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shadow-emerald-600/20">
+          <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
             <Stethoscope className="w-4 h-4" />
           </div>
           <div>
             <span className="text-sm font-bold tracking-tight block leading-none">
-              Med<span className="text-emerald-400">Staff</span>
+              MedStaff
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400/90">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-primary">
               Hospital Command
             </span>
           </div>
@@ -102,6 +103,15 @@ export function StaffSidebar() {
       </nav>
 
       <div className="p-3 border-t border-sidebar-border space-y-1.5 shrink-0">
+        {user?.role === "admin" && (
+          <Link
+            href="/admin"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-primary bg-secondary border border-border hover:bg-card transition-colors"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Open Admin Workspace</span>
+          </Link>
+        )}
         <Link
           href="/"
           className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"

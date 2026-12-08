@@ -1,33 +1,39 @@
 """Django REST Framework views replicating every Medical Emergency Portal API."""
 
+import hashlib
 import json
 import logging
 import math
-import random
+import secrets
 import time
 import uuid
 import zlib
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 from django.conf import settings
 from django.contrib.auth import login as django_login, logout as django_logout
 from django.contrib.auth.models import Group
+from django.core.mail import send_mail
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .authentication import (
+    attach_auth_cookies,
+    clear_auth_cookies,
     create_emergency_access_token,
     create_jwt_token,
     get_user_from_request,
     verify_emergency_access_token,
 )
-from .mongo_sync import get_mongo_status, log_auth_event
+from .mongo_sync import MONGO_DB_NAME, get_mongo_status, log_auth_event
 from .starter_data import seed_user_starter_data
 from .models import (
     DEFAULT_WARD_RATES,
@@ -36,6 +42,8 @@ from .models import (
     AmbulanceDispatch,
     Appointment,
     BedBooking,
+    BloodBankCenter,
+    BloodCamp,
     BloodRequest,
     Doctor,
     Emergency,
@@ -43,6 +51,7 @@ from .models import (
     Hospital,
     MedicalRecord,
     Medicine,
+    PasswordResetToken,
     Prescription,
     Reminder,
     User,
@@ -84,73 +93,32 @@ ERAKTKOSH_CAMP_URL = (
     "https://apigw.umangapp.in/externalapi/ws1/eraktkoshApi/campnearby"
 )
 
-MOCK_CAMPS = [
-    {
-        "id": "1",
-        "name": "Red Cross Blood Drive",
-        "venue": "Community Center, Sector 15, Noida",
-        "phone": "9876543210",
-        "conductedBy": "Red Cross Society",
-        "organizedBy": "Red Cross India",
-        "distance": 3.5,
-        "time": "09:00-17:00",
-        "date": "15-12-2025",
-        "latitude": 28.5857,
-        "longitude": 77.3100,
-    },
-    {
-        "id": "2",
-        "name": "Lions Club Camp",
-        "venue": "Lions Club Hall, Connaught Place, Delhi",
-        "phone": "9898989898",
-        "conductedBy": "Delhi Blood Bank",
-        "organizedBy": "Lions Club",
-        "distance": 5.2,
-        "time": "10:00-16:00",
-        "date": "16-12-2025",
-        "latitude": 28.6304,
-        "longitude": 77.2177,
-    },
-    {
-        "id": "3",
-        "name": "Corporate Blood Donation",
-        "venue": "Tech Park, Gurgaon",
-        "phone": "8765432109",
-        "conductedBy": "Medanta Hospital",
-        "organizedBy": "TCS Foundation",
-        "distance": 8.1,
-        "time": "11:00-15:00",
-        "date": "18-12-2025",
-        "latitude": 28.4595,
-        "longitude": 77.0266,
-    },
-    {
-        "id": "4",
-        "name": "Youth Blood Camp",
-        "venue": "University Campus, JNU, Delhi",
-        "phone": "7654321098",
-        "conductedBy": "AIIMS Blood Bank",
-        "organizedBy": "NSS Unit",
-        "distance": 10.3,
-        "time": "09:00-14:00",
-        "date": "20-12-2025",
-        "latitude": 28.5402,
-        "longitude": 77.1674,
-    },
-    {
-        "id": "5",
-        "name": "Temple Trust Camp",
-        "venue": "Akshardham Temple Complex, Delhi",
-        "phone": "6543210987",
-        "conductedBy": "Max Hospital",
-        "organizedBy": "Temple Trust",
-        "distance": 12.7,
-        "time": "08:00-13:00",
-        "date": "22-12-2025",
-        "latitude": 28.6127,
-        "longitude": 77.2773,
-    },
-]
+ALLOWED_RECORD_UPLOAD_TYPES = {
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+}
+MAX_RECORD_UPLOAD_BYTES = 2 * 1024 * 1024 + 512 * 1024  # 2.5 MB
+
+
+def _ensure_regional_blood_data():
+    """Populate BloodBankCenter & BloodCamp tables from verified regional seed data if empty."""
+    from .management.commands.seed_portal import SEED_BLOOD_BANKS, SEED_BLOOD_CAMPS
+
+    if not BloodBankCenter.objects.exists():
+        for bank in SEED_BLOOD_BANKS:
+            BloodBankCenter.objects.update_or_create(
+                code=bank["code"],
+                defaults={**bank, "is_active": True},
+            )
+    if not BloodCamp.objects.exists():
+        for camp in SEED_BLOOD_CAMPS:
+            BloodCamp.objects.update_or_create(
+                camp_code=camp["camp_code"],
+                defaults={**camp, "is_active": True},
+            )
+
 
 SEED_HOSPITALS = [
     {
@@ -406,18 +374,26 @@ def _build_directions_payload(
     avg_speed_kmh = 4.8 if mode == "walking" else 30.0
     duration_minutes = max(1, int(round((max(distance_km, 0.1) / avg_speed_kmh) * 60)))
     steps = []
+    route_coordinates = [[origin_lat, origin_lng], [dest_lat, dest_lng]]
 
     try:
         osrm_url = (
             f"https://router.project-osrm.org/route/v1/{osrm_profile}/"
             f"{origin_lng},{origin_lat};{dest_lng},{dest_lat}"
-            "?overview=false&steps=true"
+            "?overview=full&geometries=geojson&steps=true"
         )
         resp = requests.get(osrm_url, timeout=4)
         if resp.ok:
             routes = resp.json().get("routes") or []
             if routes:
                 route = routes[0]
+                geom_coords = (route.get("geometry") or {}).get("coordinates") or []
+                if len(geom_coords) >= 2:
+                    route_coordinates = [
+                        [float(c[1]), float(c[0])]
+                        for c in geom_coords
+                        if isinstance(c, (list, tuple)) and len(c) >= 2
+                    ]
                 raw_steps = []
                 for leg in route.get("legs") or []:
                     raw_steps.extend(leg.get("steps") or [])
@@ -517,6 +493,7 @@ def _build_directions_payload(
         "durationMinutes": duration_minutes,
         "bearing": bearing,
         "steps": steps,
+        "routeCoordinates": route_coordinates,
         "googleMapsUrl": google_maps_url,
         "osmEmbedUrl": osm_embed_url,
         "osmDirectionsUrl": osm_directions_url,
@@ -622,8 +599,9 @@ class HealthCheckView(APIView):
                     "status": "ok",
                     "backend": "django",
                     "sqlite": "connected",
+                    "database": MONGO_DB_NAME,
                     "mongo": mongo_info,
-                    "message": "Connected to Django REST backend (SQLite ORM + MongoDB medicalPortal)",
+                    "message": f"Connected to Django REST backend + MongoDB {MONGO_DB_NAME}",
                 }
             )
         except Exception as exc:
@@ -631,6 +609,43 @@ class HealthCheckView(APIView):
                 {"status": "error", "error": str(exc)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+class PlatformStatsView(APIView):
+    """Public live clinical network telemetry backed by Django ORM & MongoDB MedicalDjango."""
+
+    def get(self, request):
+        hospitals = list(Hospital.objects.all())
+        total_beds = sum(h.total_beds for h in hospitals)
+        available_beds = sum(h.available_beds for h in hospitals)
+        wait_times = [h.wait_time for h in hospitals if (h.wait_time or 0) > 0]
+        median_wait = (
+            sorted(wait_times)[len(wait_times) // 2] if wait_times else 8
+        )
+        return Response(
+            {
+                "success": True,
+                "stats": {
+                    "hospitals": len(hospitals),
+                    "totalBeds": total_beds,
+                    "availableBeds": available_beds,
+                    "doctors": Doctor.objects.filter(is_available=True).count(),
+                    "ambulances": Ambulance.objects.filter(is_active=True).count(),
+                    "availableAmbulances": Ambulance.objects.filter(
+                        is_active=True, status="available"
+                    ).count(),
+                    "bloodBanks": BloodBankCenter.objects.filter(is_active=True).count(),
+                    "volunteerDonors": VolunteerDonor.objects.filter(
+                        is_available=True
+                    ).count(),
+                    "completedResponses": Emergency.objects.filter(
+                        status__in=["completed", "arrived", "ambulance_dispatched", "in_transit"]
+                    ).count(),
+                    "medianWaitMinutes": median_wait,
+                    "database": MONGO_DB_NAME,
+                },
+            }
+        )
 
 
 class LoginView(APIView):
@@ -679,13 +694,14 @@ class LoginView(APIView):
             user._token_portal = portal
         log_auth_event("login", user.email, user.id, "patient" if portal == "patient" else user.role)
         token = create_jwt_token(user, portal=portal or None)
-        return Response(
+        resp = Response(
             {
                 "user": serialize_user_profile(user),
                 "token": token,
                 "message": "Login successful",
             }
         )
+        return attach_auth_cookies(resp, user, token, portal=portal or None)
 
 
 class RegisterView(APIView):
@@ -744,8 +760,8 @@ class RegisterView(APIView):
 
         django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         log_auth_event("register", user.email, user.id, user.role)
-        token = create_jwt_token(user)
-        return Response(
+        token = create_jwt_token(user, portal="patient" if role == "patient" else None)
+        resp = Response(
             {
                 "user": serialize_user_profile(user),
                 "token": token,
@@ -753,6 +769,7 @@ class RegisterView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+        return attach_auth_cookies(resp, user, token, portal="patient" if role == "patient" else None)
 
 
 class LogoutView(APIView):
@@ -761,7 +778,105 @@ class LogoutView(APIView):
         if user:
             log_auth_event("logout", getattr(user, "email", ""), getattr(user, "id", None), getattr(user, "role", ""))
         django_logout(request)
-        return Response({"success": True, "message": "Signed out successfully"})
+        resp = Response({"success": True, "message": "Signed out successfully"})
+        return clear_auth_cookies(resp)
+
+
+class ForgotPasswordView(APIView):
+    """Issue a single-use expiring password reset token and email instructions."""
+
+    throttle_classes = [AuthRateThrottle]
+
+    def post(self, request):
+        email = (request.data.get("email") or "").lower().strip()
+        if not email:
+            return Response(
+                {"success": False, "error": "Email address is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email=email, is_active=True).first()
+        raw_token = None
+        if user:
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+            PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(
+                used_at=timezone.now()
+            )
+            PasswordResetToken.objects.create(
+                user=user,
+                token_hash=token_hash,
+                expires_at=timezone.now() + timedelta(minutes=20),
+            )
+            log_auth_event("password_reset_requested", user.email, user.id, user.role)
+            origin = (request.headers.get("Origin") or "").rstrip("/")
+            reset_link = (
+                f"{origin}/reset-password?token={raw_token}"
+                if origin
+                else f"/reset-password?token={raw_token}"
+            )
+            send_mail(
+                subject="MedEmergency Password Reset Instructions",
+                message=(
+                    f"Hello {user.name},\n\n"
+                    f"Use this single-use link within 20 minutes to reset your password:\n{reset_link}\n\n"
+                    "If you did not request this, you can safely ignore this message."
+                ),
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@medemergency.in"),
+                recipient_list=[user.email],
+                fail_silently=True,
+            )
+
+        payload = {
+            "success": True,
+            "message": "If an active account matches that email, password reset instructions have been sent.",
+        }
+        if settings.DEBUG and not getattr(settings, "EMAIL_HOST", "") and raw_token:
+            payload["devResetUrl"] = f"/reset-password?token={raw_token}"
+        return Response(payload)
+
+
+class ResetPasswordView(APIView):
+    """Consume a single-use reset token and update the user's password."""
+
+    throttle_classes = [AuthRateThrottle]
+
+    def post(self, request):
+        raw_token = (request.data.get("token") or "").strip()
+        new_password = request.data.get("newPassword") or ""
+        if not raw_token or len(new_password) < 6:
+            return Response(
+                {
+                    "success": False,
+                    "error": "Valid reset token and new password (6+ characters) are required",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        record = (
+            PasswordResetToken.objects.select_related("user")
+            .filter(token_hash=token_hash)
+            .first()
+        )
+        if not record or not record.is_valid():
+            return Response(
+                {"success": False, "error": "Reset link is invalid or has expired"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            record.user.set_password(new_password)
+            record.user.save(update_fields=["password", "updated_at"])
+            now = timezone.now()
+            record.used_at = now
+            record.save(update_fields=["used_at"])
+            PasswordResetToken.objects.filter(user=record.user, used_at__isnull=True).update(
+                used_at=now
+            )
+            log_auth_event("password_reset_completed", record.user.email, record.user.id, record.user.role)
+
+        return Response({"success": True, "message": "Password updated. You can now sign in."})
 
 
 class ChangePasswordView(APIView):
@@ -1674,6 +1789,8 @@ class AppointmentView(APIView):
 
 
 class MedicalRecordView(APIView):
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
     def get(self, request):
         user, err = _require_user(request)
         if err:
@@ -1693,24 +1810,49 @@ class MedicalRecordView(APIView):
         if err:
             return err
 
-        title = request.data.get("title")
-        rec_date = request.data.get("date")
-        rec_type = request.data.get("type")
+        title = (request.data.get("title") or "").strip()
+        rec_date = (request.data.get("date") or "").strip()
+        rec_type = (request.data.get("type") or "").strip()
         if not title or not rec_date or not rec_type:
             return Response(
                 {"success": False, "error": "Title, date and type are required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        uploaded = request.FILES.get("file") if hasattr(request, "FILES") else None
+        att_name = ""
+        att_mime = ""
+        att_size = 0
+        att_data = None
+        if uploaded:
+            att_mime = (getattr(uploaded, "content_type", "") or "").lower()
+            if att_mime not in ALLOWED_RECORD_UPLOAD_TYPES:
+                return Response(
+                    {"success": False, "error": "Only PDF, PNG, JPG, or WEBP attachments are supported"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if uploaded.size > MAX_RECORD_UPLOAD_BYTES:
+                return Response(
+                    {"success": False, "error": "Attachment size cannot exceed 2.5 MB"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            att_name = (uploaded.name or "document")[:250]
+            att_size = int(uploaded.size)
+            att_data = uploaded.read()
+
         record = MedicalRecord.objects.create(
             user=user,
             title=title,
             date=rec_date,
             type=rec_type,
-            doctor=request.data.get("doctor") or "",
-            hospital=request.data.get("hospital") or "",
-            notes=request.data.get("notes") or "",
-            file_url=request.data.get("fileUrl") or "",
+            doctor=(request.data.get("doctor") or "").strip(),
+            hospital=(request.data.get("hospital") or "").strip(),
+            notes=(request.data.get("notes") or "").strip(),
+            file_url=(request.data.get("fileUrl") or "").strip(),
+            attachment_name=att_name,
+            attachment_mime=att_mime,
+            attachment_size=att_size,
+            attachment_data=att_data,
         )
         return Response({"success": True, "record": serialize_medical_record(record)})
 
@@ -1768,6 +1910,34 @@ class MedicalRecordView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response({"success": True, "message": "Record deleted"})
+
+
+class MedicalRecordFileView(APIView):
+    """Owner or authorized clinical staff download/preview for an uploaded MedicalRecord attachment."""
+
+    def get(self, request, record_id):
+        user, err = _require_user(request)
+        if err:
+            return err
+        try:
+            record = MedicalRecord.objects.get(id=int(record_id))
+        except (MedicalRecord.DoesNotExist, ValueError, TypeError):
+            return Response({"error": "Medical record not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if record.user_id != user.id and not is_authorized_medical_staff(user):
+            return Response({"error": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+
+        if not record.attachment_data:
+            return Response({"error": "No uploaded document attached"}, status=status.HTTP_404_NOT_FOUND)
+
+        resp = HttpResponse(
+            bytes(record.attachment_data),
+            content_type=record.attachment_mime or "application/octet-stream",
+        )
+        safe_name = (record.attachment_name or f"record-{record.id}").replace('"', "")
+        resp["Content-Disposition"] = f'inline; filename="{safe_name}"'
+        resp["X-Content-Type-Options"] = "nosniff"
+        return resp
 
 
 class HealthMetricView(APIView):
@@ -1989,52 +2159,63 @@ def _parse_availability(available: str, moderate: str, not_available: str):
     return result
 
 
-def _generate_mock_blood_banks(lat: float, lng: float):
+def _serialize_db_blood_bank(center: BloodBankCenter, lat_f: float, lng_f: float, blood_type_filter: str = "") -> dict:
+    stock = center.stock_units or {}
     blood_types = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
-    bank_types = ["Government", "Red Cross", "Private", "Charitable"]
-    names = [
-        "City Blood Bank",
-        "Red Cross Blood Centre",
-        "District Hospital Blood Bank",
-        "Community Blood Centre",
-        "Medical College Blood Bank",
-        "Regional Blood Centre",
-    ]
-    banks = []
-    today_str = date.today().isoformat()
-    for idx, name in enumerate(names):
-        banks.append(
-            {
-                "id": f"mock-{idx + 1}",
-                "name": f"{name} #{idx + 1}",
-                "address": f"{100 + idx * 50} Medical Street, Healthcare District",
-                "phone": f"+91-987654321{idx}",
-                "type": bank_types[idx % len(bank_types)],
-                "email": f"bloodbank{idx + 1}@hospital.org",
-                "distance": round(1.2 + idx * 1.4, 2),
-                "latitude": lat + (idx - 2.5) * 0.01,
-                "longitude": lng + (idx - 2.5) * 0.01,
-                "lastUpdate": today_str,
-                "status": "active",
-                "availability": [
-                    {
-                        "type": bt,
-                        "quantity": random.randint(2, 18),
-                        "status": "available" if (idx + j) % 3 != 0 else "moderate",
-                    }
-                    for j, bt in enumerate(blood_types)
-                ],
-            }
-        )
-    return banks
+    availability = []
+    for bt in blood_types:
+        if blood_type_filter and blood_type_filter.lower() != "all" and bt != blood_type_filter:
+            continue
+        qty = int(stock.get(bt, 0) or 0)
+        level = "available" if qty >= 6 else ("moderate" if qty > 0 else "unavailable")
+        availability.append({"type": bt, "quantity": qty, "status": level})
+    return {
+        "id": center.code,
+        "dbId": str(center.id),
+        "name": center.name,
+        "address": center.address,
+        "phone": center.phone,
+        "type": center.category,
+        "email": center.email,
+        "distance": _haversine_km(lat_f, lng_f, center.latitude, center.longitude),
+        "latitude": center.latitude,
+        "longitude": center.longitude,
+        "lastUpdate": (
+            center.last_verified_at.date().isoformat()
+            if center.last_verified_at
+            else date.today().isoformat()
+        ),
+        "status": "active" if center.is_active else "inactive",
+        "availability": availability,
+    }
 
 
 class BloodBankView(APIView):
+    def get(self, request):
+        lat_f = _parse_float(request.query_params.get("latitude", 31.3260), -90, 90) or 31.3260
+        lng_f = _parse_float(request.query_params.get("longitude", 75.5762), -180, 180) or 75.5762
+        blood_type = (request.query_params.get("bloodType") or "").strip()
+        _ensure_regional_blood_data()
+        centers = [
+            _serialize_db_blood_bank(c, lat_f, lng_f, blood_type)
+            for c in BloodBankCenter.objects.filter(is_active=True)
+        ]
+        centers.sort(key=lambda item: item["distance"])
+        return Response(
+            {
+                "success": True,
+                "total": len(centers),
+                "bloodBanks": centers,
+                "source": "verified_network",
+                "message": "Verified regional partner blood bank inventory",
+            }
+        )
+
     def post(self, request):
         lat = request.data.get("latitude")
         lng = request.data.get("longitude")
         radius = request.data.get("radius", "50000")
-        blood_type = request.data.get("bloodType", "")
+        blood_type = (request.data.get("bloodType") or "").strip()
 
         lat_f = _parse_float(lat, -90, 90)
         lng_f = _parse_float(lng, -180, 180)
@@ -2099,16 +2280,21 @@ class BloodBankView(APIView):
                         }
                     )
         except Exception as exc:
-            logger.warning("eRaktKosh blood bank lookup failed, using local fallback: %s", exc)
+            logger.warning("eRaktKosh blood bank lookup unavailable, using database inventory: %s", exc)
 
-        mock_banks = _generate_mock_blood_banks(lat_f, lng_f)
+        _ensure_regional_blood_data()
+        centers = [
+            _serialize_db_blood_bank(c, lat_f, lng_f, blood_type)
+            for c in BloodBankCenter.objects.filter(is_active=True)
+        ]
+        centers.sort(key=lambda item: item["distance"])
         return Response(
             {
                 "success": True,
-                "total": len(mock_banks),
-                "bloodBanks": mock_banks,
-                "source": "demo",
-                "message": "Showing demo data (eRaktKosh API unavailable)",
+                "total": len(centers),
+                "bloodBanks": centers,
+                "source": "verified_network",
+                "message": "Regional partner blood bank inventory (eRaktKosh live feed unavailable)",
             }
         )
 
@@ -2117,6 +2303,8 @@ class BloodCampView(APIView):
     def post(self, request):
         lat = request.data.get("latitude")
         lng = request.data.get("longitude")
+        lat_f = _parse_float(lat, -90, 90) or 31.3260
+        lng_f = _parse_float(lng, -180, 180) or 75.5762
         try:
             resp = requests.post(
                 ERAKTKOSH_CAMP_URL,
@@ -2134,8 +2322,8 @@ class BloodCampView(APIView):
                     "pltfrm": "android",
                     "did": None,
                     "deptid": "98",
-                    "deptLat": str(lat or "28.5657833"),
-                    "deptLong": str(lng or "77.3579568"),
+                    "deptLat": str(lat_f),
+                    "deptLong": str(lng_f),
                     "source": "UMANG",
                 },
                 timeout=4,
@@ -2162,12 +2350,30 @@ class BloodCampView(APIView):
                         }
                         for c in parsed[1:]
                     ]
-                    return Response({"success": True, "total": total, "camps": camps})
+                    return Response({"success": True, "total": total, "camps": camps, "source": "eraktkosh"})
         except Exception as exc:
-            logger.warning("eRaktKosh blood camp lookup failed, using fallback camps: %s", exc)
+            logger.warning("eRaktKosh blood camp lookup unavailable, using database camps: %s", exc)
 
+        _ensure_regional_blood_data()
+        db_camps = [
+            {
+                "id": camp.camp_code,
+                "name": camp.name,
+                "venue": camp.venue,
+                "phone": camp.phone,
+                "conductedBy": camp.conducted_by,
+                "organizedBy": camp.organized_by,
+                "distance": _haversine_km(lat_f, lng_f, camp.latitude, camp.longitude),
+                "time": camp.time_window,
+                "date": camp.camp_date,
+                "latitude": camp.latitude,
+                "longitude": camp.longitude,
+            }
+            for camp in BloodCamp.objects.filter(is_active=True)
+        ]
+        db_camps.sort(key=lambda item: item["distance"])
         return Response(
-            {"success": True, "total": len(MOCK_CAMPS), "camps": MOCK_CAMPS}
+            {"success": True, "total": len(db_camps), "camps": db_camps, "source": "verified_network"}
         )
 
 
@@ -3076,4 +3282,339 @@ class StaffOverviewView(APIView):
                 "ambulances": [serialize_ambulance(a) for a in ambulances],
                 "hospitals": [serialize_hospital(h) for h in hospitals],
             }
+        )
+
+
+def _require_admin(request, message="Forbidden: System administrator access required"):
+    user, err = _require_user(request)
+    if err:
+        return None, err
+    if getattr(user, "_token_portal", None) == "patient":
+        return None, Response({"success": False, "error": message}, status=status.HTTP_403_FORBIDDEN)
+    if not (user.is_superuser or user.role == "admin"):
+        return None, Response({"success": False, "error": message}, status=status.HTTP_403_FORBIDDEN)
+    return user, None
+
+
+class AdminOverviewView(APIView):
+    """System-wide metrics, database health, and activity audit logs for /admin workspace."""
+
+    def get(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+
+        from .mongo_sync import get_mongo_db
+
+        users_qs = User.objects.all()
+        emergencies = list(Emergency.objects.select_related("assigned_hospital", "triaged_by").all())
+        ambulances = list(Ambulance.objects.all())
+        hospitals = list(Hospital.objects.all())
+        appointments = list(Appointment.objects.select_related("user").all())
+        blood_banks = list(BloodBankCenter.objects.all())
+        blood_requests = list(BloodRequest.objects.all())
+
+        audit_logs = []
+        db = get_mongo_db()
+        if db is not None:
+            try:
+                for doc in db["auth_logs"].find().sort("timestamp", -1).limit(30):
+                    audit_logs.append(
+                        {
+                            "id": str(doc.get("_id", "")),
+                            "event": doc.get("event") or "activity",
+                            "email": doc.get("email") or "",
+                            "role": doc.get("role") or "",
+                            "userId": doc.get("user_id"),
+                            "timestamp": doc.get("timestamp") or "",
+                        }
+                    )
+            except Exception:
+                pass
+
+        if not audit_logs:
+            for u in users_qs.order_by("-created_at")[:15]:
+                audit_logs.append(
+                    {
+                        "id": f"user-{u.id}",
+                        "event": "account_active" if u.is_active else "account_disabled",
+                        "email": u.email,
+                        "role": u.role,
+                        "userId": u.id,
+                        "timestamp": u.updated_at.isoformat() if u.updated_at else "",
+                    }
+                )
+
+        return Response(
+            {
+                "success": True,
+                "metrics": {
+                    "totalUsers": users_qs.count(),
+                    "patientCount": users_qs.filter(role="patient").count(),
+                    "staffCount": users_qs.filter(role__in=["doctor", "hospital"]).count(),
+                    "adminCount": users_qs.filter(role="admin").count(),
+                    "hospitalCount": len(hospitals),
+                    "availableBeds": sum(h.available_beds for h in hospitals),
+                    "totalBeds": sum(h.total_beds for h in hospitals),
+                    "ambulanceCount": len(ambulances),
+                    "availableAmbulances": sum(1 for a in ambulances if a.is_active and a.status == "available"),
+                    "activeEmergencies": sum(1 for e in emergencies if e.status not in {"completed", "cancelled"}),
+                    "totalEmergencies": len(emergencies),
+                    "openBloodRequests": sum(1 for r in blood_requests if r.status == "open"),
+                    "bloodBankCount": len(blood_banks),
+                    "pendingAppointments": sum(1 for a in appointments if a.status == "pending"),
+                    "totalAppointments": len(appointments),
+                    "database": MONGO_DB_NAME,
+                },
+                "mongo": get_mongo_status(),
+                "auditLogs": audit_logs,
+            }
+        )
+
+
+class AdminUsersView(APIView):
+    """Administrator CRUD for patient, clinical staff, hospital, and admin accounts."""
+
+    def get(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        role_filter = (request.query_params.get("role") or "").strip().lower()
+        q = (request.query_params.get("q") or "").strip()
+        qs = User.objects.all().order_by("-created_at")
+        if role_filter and role_filter != "all":
+            qs = qs.filter(role=role_filter)
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(email__icontains=q) | Q(phone__icontains=q))
+        users_data = [
+            {
+                **serialize_user_profile(u),
+                "isActive": u.is_active,
+                "isStaff": u.is_staff,
+            }
+            for u in qs
+        ]
+        paged, pagination = _paginate_items(users_data, request)
+        return Response({"success": True, "users": paged, "pagination": pagination})
+
+    def post(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        email = (request.data.get("email") or "").lower().strip()
+        name = (request.data.get("name") or "").strip()
+        password = request.data.get("password") or ""
+        role = (request.data.get("role") or "patient").strip().lower()
+        if not email or not name or len(password) < 6:
+            return Response(
+                {"success": False, "error": "Name, email, and 6+ character password are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if role not in {"patient", "doctor", "hospital", "admin"}:
+            return Response({"success": False, "error": "Invalid user role"}, status=status.HTTP_400_BAD_REQUEST)
+        if User.objects.filter(email=email).exists():
+            return Response({"success": False, "error": "Email already registered"}, status=status.HTTP_409_CONFLICT)
+
+        user = User.objects.create_user(
+            email=email,
+            name=name,
+            password=password,
+            role=role,
+            phone=(request.data.get("phone") or "").strip(),
+            is_staff=(role in {"doctor", "hospital", "admin"}),
+            is_superuser=(role == "admin"),
+        )
+        group_name = (
+            "Administrators"
+            if role == "admin"
+            else ("HospitalStaff" if role in {"doctor", "hospital"} else "Patients")
+        )
+        grp, _ = Group.objects.get_or_create(name=group_name)
+        user.groups.add(grp)
+        log_auth_event("admin_create_user", user.email, user.id, user.role)
+        return Response(
+            {"success": True, "user": {**serialize_user_profile(user), "isActive": user.is_active}},
+            status=status.HTTP_201_CREATED,
+        )
+
+    def patch(self, request):
+        admin_user, err = _require_admin(request)
+        if err:
+            return err
+        uid = _parse_int(request.data.get("id"))
+        if not uid:
+            return Response({"success": False, "error": "User ID is required"}, status=status.HTTP_400_BAD_REQUEST)
+        target = User.objects.filter(id=uid).first()
+        if not target:
+            return Response({"success": False, "error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if "role" in request.data and request.data["role"] in {"patient", "doctor", "hospital", "admin"}:
+            new_role = request.data["role"]
+            target.role = new_role
+            target.is_staff = new_role in {"doctor", "hospital", "admin"}
+            target.is_superuser = new_role == "admin"
+            target.groups.clear()
+            gname = (
+                "Administrators"
+                if new_role == "admin"
+                else ("HospitalStaff" if new_role in {"doctor", "hospital"} else "Patients")
+            )
+            grp, _ = Group.objects.get_or_create(name=gname)
+            target.groups.add(grp)
+
+        if "isActive" in request.data and isinstance(request.data["isActive"], bool):
+            if target.id == admin_user.id and not request.data["isActive"]:
+                return Response({"success": False, "error": "Cannot deactivate your own active admin account"}, status=status.HTTP_400_BAD_REQUEST)
+            target.is_active = request.data["isActive"]
+
+        if "name" in request.data and str(request.data["name"]).strip():
+            target.name = str(request.data["name"]).strip()
+        if "phone" in request.data:
+            target.phone = str(request.data["phone"] or "").strip()
+
+        target.save()
+        log_auth_event("admin_update_user", target.email, target.id, target.role)
+        return Response({"success": True, "user": {**serialize_user_profile(target), "isActive": target.is_active}})
+
+
+class AdminAmbulancesView(APIView):
+    """Administrator & fleet management API for ambulance vehicles."""
+
+    def get(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        ambulances = [serialize_ambulance(a) for a in Ambulance.objects.all().order_by("vehicle_number")]
+        return Response({"success": True, "ambulances": ambulances})
+
+    def post(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        vnum = (request.data.get("vehicleNumber") or "").strip().upper()
+        dname = (request.data.get("driverName") or "").strip()
+        dphone = (request.data.get("driverPhone") or "").strip()
+        vtype = (request.data.get("vehicleType") or "advanced").strip().lower()
+        if not vnum or not dname or not dphone:
+            return Response(
+                {"success": False, "error": "Vehicle number, driver name, and phone are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if vtype not in {"basic", "advanced", "critical"}:
+            return Response({"success": False, "error": "Invalid vehicleType"}, status=status.HTTP_400_BAD_REQUEST)
+        if Ambulance.objects.filter(vehicle_number=vnum).exists():
+            return Response({"success": False, "error": "Vehicle number already registered"}, status=status.HTTP_409_CONFLICT)
+
+        amb = Ambulance.objects.create(
+            vehicle_number=vnum,
+            driver_name=dname,
+            driver_phone=dphone,
+            vehicle_type=vtype,
+            status="available",
+            latitude=_parse_float(request.data.get("latitude"), -90, 90) or 31.3260,
+            longitude=_parse_float(request.data.get("longitude"), -180, 180) or 75.5762,
+            is_active=True,
+        )
+        return Response({"success": True, "ambulance": serialize_ambulance(amb)}, status=status.HTTP_201_CREATED)
+
+    def patch(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        aid = _parse_int(request.data.get("id"))
+        amb = Ambulance.objects.filter(id=aid).first() if aid else None
+        if not amb:
+            return Response({"success": False, "error": "Ambulance not found"}, status=status.HTTP_404_NOT_FOUND)
+        if request.data.get("status") in {"available", "on_route", "busy"}:
+            amb.status = request.data["status"]
+        if request.data.get("vehicleType") in {"basic", "advanced", "critical"}:
+            amb.vehicle_type = request.data["vehicleType"]
+        if "driverName" in request.data and str(request.data["driverName"]).strip():
+            amb.driver_name = str(request.data["driverName"]).strip()
+        if "driverPhone" in request.data and str(request.data["driverPhone"]).strip():
+            amb.driver_phone = str(request.data["driverPhone"]).strip()
+        if "isActive" in request.data and isinstance(request.data["isActive"], bool):
+            amb.is_active = request.data["isActive"]
+        amb.save()
+        return Response({"success": True, "ambulance": serialize_ambulance(amb)})
+
+
+class AdminBloodBanksView(APIView):
+    """Administrator API to inspect and update regional BloodBankCenter stock units."""
+
+    def get(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        _ensure_regional_blood_data()
+        centers = [
+            _serialize_db_blood_bank(c, 31.3260, 75.5762)
+            for c in BloodBankCenter.objects.all().order_by("name")
+        ]
+        return Response({"success": True, "bloodBanks": centers})
+
+    def patch(self, request):
+        _, err = _require_admin(request)
+        if err:
+            return err
+        cid = _parse_int(request.data.get("dbId") or request.data.get("id"))
+        center = BloodBankCenter.objects.filter(id=cid).first() if cid else None
+        if not center:
+            return Response({"success": False, "error": "Blood bank center not found"}, status=status.HTTP_404_NOT_FOUND)
+        stock = request.data.get("stockUnits")
+        if isinstance(stock, dict):
+            valid_types = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
+            updated = dict(center.stock_units or {})
+            for bt, qty in stock.items():
+                if bt in valid_types:
+                    parsed = _parse_int(qty, 0, 5000)
+                    if parsed is None:
+                        return Response({"success": False, "error": f"Invalid unit count for {bt}"}, status=status.HTTP_400_BAD_REQUEST)
+                    updated[bt] = parsed
+            center.stock_units = updated
+        if "isActive" in request.data and isinstance(request.data["isActive"], bool):
+            center.is_active = request.data["isActive"]
+        center.last_verified_at = timezone.now()
+        center.save()
+        return Response({"success": True, "bloodBank": _serialize_db_blood_bank(center, 31.3260, 75.5762)})
+
+
+class ContactInquiryView(APIView):
+    """Store support/onboarding messages into MongoDB MedicalDjango audit log and notify staff."""
+
+    throttle_classes = [AuthRateThrottle]
+
+    def post(self, request):
+        name = (request.data.get("name") or "").strip()
+        email = (request.data.get("email") or "").strip()
+        subject = (request.data.get("subject") or "General Inquiry").strip()
+        message = (request.data.get("message") or "").strip()
+        if not name or not email or not message:
+            return Response(
+                {"success": False, "error": "Name, email, and message are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from .mongo_sync import get_mongo_db
+
+        db = get_mongo_db()
+        if db is not None:
+            try:
+                db["contact_inquiries"].insert_one(
+                    {
+                        "name": name,
+                        "email": email,
+                        "subject": subject,
+                        "message": message,
+                        "created_at": timezone.now().isoformat(),
+                    }
+                )
+            except Exception:
+                pass
+        log_auth_event("contact_inquiry", email, role=subject[:40])
+        return Response(
+            {
+                "success": True,
+                "message": "Your message has been logged for our clinical support coordinators.",
+            },
+            status=status.HTTP_201_CREATED,
         )

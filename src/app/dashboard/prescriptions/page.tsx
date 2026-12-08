@@ -84,10 +84,10 @@ export default function PrescriptionsPage() {
         <Lock className="w-12 h-12 mx-auto text-red-400 mb-3" />
         <h2 className="text-xl font-bold mb-2">Sign In Required for Prescriptions</h2>
         <p className="text-muted-foreground text-sm mb-5">
-          Sign in with your patient or doctor account (`patient@demo.com` / `demo123`) to search and manage medical prescriptions.
+          Sign in with your patient or clinician account to search and manage verified medical prescriptions.
         </p>
         <Link href="/login">
-          <Button className="rounded-xl bg-gradient-to-r from-red-600 to-red-500">Sign In</Button>
+          <Button className="rounded-lg">Sign In</Button>
         </Link>
       </div>
     );
@@ -131,7 +131,7 @@ export default function PrescriptionsPage() {
             </form>
             <Button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 gap-1.5"
+              className="rounded-lg gap-1.5"
             >
               <Plus className="w-4 h-4" />
               Add Prescription
@@ -185,7 +185,7 @@ export default function PrescriptionsPage() {
             className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm"
           />
           <div className="flex gap-2">
-            <Button type="submit" className="rounded-xl bg-gradient-to-r from-red-600 to-red-500">
+            <Button type="submit" className="rounded-lg">
               Save Prescription
             </Button>
             <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="rounded-xl">

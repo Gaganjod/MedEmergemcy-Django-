@@ -151,8 +151,8 @@ export default function ProfilePage() {
       >
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-500 to-red-600 flex items-center justify-center">
-              <User className="w-7 h-7 text-white" />
+            <div className="w-11 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+              <User className="w-5 h-5 text-primary" />
             </div>
             <div>
               <h1 className="text-2xl font-bold">Profile</h1>
@@ -164,7 +164,7 @@ export default function ProfilePage() {
           {!isEditing && (
             <Button
               onClick={() => setIsEditing(true)}
-              className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400"
+              className="rounded-lg"
             >
               <Edit className="w-4 h-4 mr-2" />
               Update Details
@@ -284,11 +284,11 @@ export default function ProfilePage() {
                   <select
                     value={profileData.bloodType}
                     onChange={(e) => setProfileData({ ...profileData, bloodType: e.target.value })}
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                    className="w-full rounded-lg bg-card border border-border px-3 py-2 text-sm text-foreground"
                   >
-                    <option value="" className="bg-zinc-900">Select Blood Type</option>
+                    <option value="">Select Blood Type</option>
                     {bloodTypes.map((type) => (
-                      <option key={type} value={type} className="bg-zinc-900">
+                      <option key={type} value={type}>
                         {type}
                       </option>
                     ))}
@@ -336,7 +336,7 @@ export default function ProfilePage() {
             <Button
               type="submit"
               disabled={saving}
-              className="w-full rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400"
+              className="w-full rounded-lg"
             >
               {saving ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />

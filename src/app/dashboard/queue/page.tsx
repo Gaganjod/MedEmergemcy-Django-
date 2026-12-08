@@ -10,10 +10,10 @@ import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
 const PRIORITY_STYLES: Record<string, string> = {
-  critical: "bg-red-500/20 text-red-400 border-red-500/40",
-  high: "bg-orange-500/20 text-orange-400 border-orange-500/40",
-  medium: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-  low: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+  critical: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/35",
+  high: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
+  medium: "bg-secondary text-foreground border-border",
+  low: "bg-secondary text-muted-foreground border-border",
 };
 
 export default function EmergencyQueuePage() {
@@ -97,14 +97,14 @@ export default function EmergencyQueuePage() {
         <Lock className="w-12 h-12 mx-auto text-red-400 mb-3" />
         <h2 className="text-xl font-bold mb-2">Authorized Medical Staff Only</h2>
         <p className="text-muted-foreground text-sm mb-5">
-          Emergency Queue Management &amp; triage priority classification are restricted to authorized medical staff (`staff@demo.com` / `demo123`).
+          Emergency Queue Management and triage priority classification are restricted to authorized medical staff accounts.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/dashboard">
-            <Button variant="outline" className="rounded-xl">Back to Patient Dashboard</Button>
+            <Button variant="outline" className="rounded-lg">Back to Patient Dashboard</Button>
           </Link>
           <Link href="/staff/login">
-            <Button className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
+            <Button className="rounded-lg">
               Sign In as Medical Staff
             </Button>
           </Link>
@@ -133,7 +133,7 @@ export default function EmergencyQueuePage() {
               Authorized Medical Staff ({user?.name || "Staff"})
             </span>
             <Link href="/emergency">
-              <Button size="sm" className="rounded-xl bg-gradient-to-r from-red-600 to-red-500">
+              <Button size="sm" variant="destructive" className="rounded-lg">
                 + New SOS Case
               </Button>
             </Link>

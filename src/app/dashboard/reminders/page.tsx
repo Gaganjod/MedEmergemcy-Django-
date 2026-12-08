@@ -188,7 +188,7 @@ export default function RemindersPage() {
         </div>
         <Button
           onClick={() => setShowForm(!showForm)}
-          className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400"
+          className="rounded-lg"
         >
           {showForm ? <X className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
           {showForm ? "Cancel" : "Add Medicine"}
@@ -236,17 +236,17 @@ export default function RemindersPage() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Frequency</label>
-                <select
-                  value={formData.frequency}
-                  onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm"
-                >
-                  {frequencies.map((f) => (
-                    <option key={f.value} value={f.value} className="bg-zinc-900">
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
+                  <select
+                    value={formData.frequency}
+                    onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
+                    className="w-full rounded-lg bg-card border border-border px-3 py-2 text-sm text-foreground"
+                  >
+                    {frequencies.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <label className="text-sm font-medium">Notes (optional)</label>
@@ -261,7 +261,7 @@ export default function RemindersPage() {
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-gradient-to-r from-green-600 to-green-500"
+                  className="rounded-lg"
                 >
                   {submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -294,7 +294,7 @@ export default function RemindersPage() {
           </p>
           <Button
             onClick={() => setShowForm(true)}
-            className="rounded-xl bg-gradient-to-r from-red-600 to-red-500"
+            className="rounded-lg"
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Your First Medicine
@@ -308,8 +308,8 @@ export default function RemindersPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
-              className={`glass-card p-5 border-l-4 ${
-                reminder.taken ? "border-l-green-500" : "border-l-yellow-500"
+              className={`clinical-surface p-5 ${
+                reminder.taken ? "border-primary/40" : "border-border"
               }`}
             >
               <div className="flex items-start justify-between mb-3">

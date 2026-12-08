@@ -1,4 +1,4 @@
-"""Django ORM signals to automatically sync writes into MongoDB database `medicalPortal`."""
+"""Django ORM signals to automatically sync writes into MongoDB database `MedicalDjango`."""
 
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
@@ -8,6 +8,8 @@ from .models import (
     AmbulanceDispatch,
     Appointment,
     BedBooking,
+    BloodBankCenter,
+    BloodCamp,
     BloodRequest,
     Doctor,
     Emergency,
@@ -38,6 +40,8 @@ SYNCED_MODELS = (
     BedBooking,
     Doctor,
     BloodRequest,
+    BloodBankCenter,
+    BloodCamp,
 )
 
 

@@ -8,6 +8,8 @@ from portal.models import (
     Ambulance,
     Appointment,
     BedBooking,
+    BloodBankCenter,
+    BloodCamp,
     BloodRequest,
     Doctor,
     Emergency,
@@ -123,6 +125,104 @@ SEED_DOCTORS = [
     {"name": "Dr. N. Kapoor", "specialty": "Pediatrics", "availability_status": "Next available", "queue_count": 1, "consultation_fee": 500, "experience_years": 10},
     {"name": "Dr. V. Nair", "specialty": "Orthopedics", "availability_status": "Queue updates", "queue_count": 4, "consultation_fee": 750, "experience_years": 13},
     {"name": "Dr. P. Rao", "specialty": "Mental Wellness", "availability_status": "Follow-ups", "queue_count": 2, "consultation_fee": 700, "experience_years": 8},
+]
+
+
+SEED_BLOOD_BANKS = [
+    {
+        "code": "BB-PB-JAL-01",
+        "name": "Civil Hospital Regional Blood Centre",
+        "address": "GT Road, Civil Lines, Jalandhar, Punjab 144001",
+        "phone": "+91-181-222-4505",
+        "email": "bloodbank.civiljalandhar@punjabhealth.in",
+        "category": "Government",
+        "latitude": 31.3268,
+        "longitude": 75.5734,
+        "stock_units": {"A+": 16, "A-": 4, "B+": 22, "B-": 5, "AB+": 8, "AB-": 2, "O+": 24, "O-": 6},
+    },
+    {
+        "code": "BB-PB-JAL-02",
+        "name": "Patel Hospital Transfusion Medicine Unit",
+        "address": "Civil Lines, Jalandhar, Punjab 144001",
+        "phone": "+91-181-204-1050",
+        "email": "bloodbank@patelhospital.com",
+        "category": "Hospital",
+        "latitude": 31.3249,
+        "longitude": 75.5768,
+        "stock_units": {"A+": 12, "A-": 3, "B+": 18, "B-": 4, "AB+": 6, "AB-": 2, "O+": 15, "O-": 5},
+    },
+    {
+        "code": "BB-PB-JAL-03",
+        "name": "Indian Red Cross Blood Centre Jalandhar",
+        "address": "Lajpat Nagar Red Cross Bhawan, Jalandhar, Punjab 144001",
+        "phone": "+91-181-222-5621",
+        "email": "redcross.jalandhar@indianredcross.org",
+        "category": "Red Cross",
+        "latitude": 31.3189,
+        "longitude": 75.5812,
+        "stock_units": {"A+": 14, "A-": 5, "B+": 19, "B-": 4, "AB+": 7, "AB-": 3, "O+": 21, "O-": 7},
+    },
+    {
+        "code": "BB-PB-PHG-04",
+        "name": "Phagwara Civil & Trauma Blood Storage Unit",
+        "address": "Hargobind Nagar, Phagwara, Punjab 144401",
+        "phone": "+91-1824-260-310",
+        "email": "bloodunit.phagwara@punjabhealth.in",
+        "category": "Government",
+        "latitude": 31.2240,
+        "longitude": 75.7708,
+        "stock_units": {"A+": 9, "A-": 2, "B+": 13, "B-": 3, "AB+": 5, "AB-": 1, "O+": 14, "O-": 4},
+    },
+    {
+        "code": "BB-PB-JAL-05",
+        "name": "SGL Charitable Blood Bank",
+        "address": "Garha Road, Subhanpur Link, Jalandhar, Punjab 144022",
+        "phone": "+91-181-244-0900",
+        "email": "bloodbank@sglhospital.org",
+        "category": "Charitable",
+        "latitude": 31.3095,
+        "longitude": 75.5798,
+        "stock_units": {"A+": 11, "A-": 3, "B+": 15, "B-": 3, "AB+": 6, "AB-": 2, "O+": 17, "O-": 4},
+    },
+]
+
+SEED_BLOOD_CAMPS = [
+    {
+        "camp_code": "CAMP-PB-2026-01",
+        "name": "Jalandhar District Voluntary Blood Drive",
+        "venue": "Red Cross Bhawan, Lajpat Nagar, Jalandhar",
+        "phone": "+91-181-222-5621",
+        "conducted_by": "Indian Red Cross Society, Jalandhar",
+        "organized_by": "District Health & Transfusion Council",
+        "time_window": "09:30-16:30",
+        "camp_date": "2026-12-18",
+        "latitude": 31.3189,
+        "longitude": 75.5812,
+    },
+    {
+        "camp_code": "CAMP-PB-2026-02",
+        "name": "Campus & Community Emergency Donor Camp",
+        "venue": "Student Activity Wing, NH-44 GT Road, Phagwara",
+        "phone": "+91-1824-260-200",
+        "conducted_by": "Civil Hospital Jalandhar Blood Unit",
+        "organized_by": "Punjab Voluntary Blood Donors Network",
+        "time_window": "10:00-17:00",
+        "camp_date": "2026-12-22",
+        "latitude": 31.2554,
+        "longitude": 75.7049,
+    },
+    {
+        "camp_code": "CAMP-PB-2026-03",
+        "name": "Model Town Platelet & Rare Type Screening Camp",
+        "venue": "Community Health Hall, Model Town, Jalandhar",
+        "phone": "+91-181-244-0900",
+        "conducted_by": "SGL Charitable Blood Bank",
+        "organized_by": "Jalandhar Care Alliance",
+        "time_window": "09:00-14:30",
+        "camp_date": "2026-12-29",
+        "latitude": 31.3105,
+        "longitude": 75.5769,
+    },
 ]
 
 
@@ -252,6 +352,18 @@ class Command(BaseCommand):
         if VolunteerDonor.objects.count() == 0:
             for donor in INDIAN_DONORS:
                 VolunteerDonor.objects.create(**donor, is_available=True)
+
+        for bank in SEED_BLOOD_BANKS:
+            BloodBankCenter.objects.update_or_create(
+                code=bank["code"],
+                defaults={**bank, "is_active": True},
+            )
+
+        for camp in SEED_BLOOD_CAMPS:
+            BloodCamp.objects.update_or_create(
+                camp_code=camp["camp_code"],
+                defaults={**camp, "is_active": True},
+            )
 
         if Medicine.objects.count() == 0:
             for med in SEED_MEDICINES:

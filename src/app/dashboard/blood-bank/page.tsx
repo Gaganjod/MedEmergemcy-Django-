@@ -304,38 +304,38 @@ export default function BloodBankPage() {
         className="glass-card p-6"
       >
         <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center">
-            <Droplets className="w-7 h-7 text-white" />
+          <div className="w-11 h-11 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+            <Droplets className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-2xl font-bold">Blood Bank Network</h1>
             <p className="text-muted-foreground">
-              Find real-time blood availability at banks near you
+              Check regional blood bank unit inventory, volunteer donors, and drives
             </p>
           </div>
         </div>
 
         <div className="grid sm:grid-cols-3 gap-4 mb-6">
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20">
+          <div className="p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2 mb-2">
-              <Building2 className="w-5 h-5 text-red-400" />
+              <Building2 className="w-4 h-4 text-red-600" />
               <span className="text-sm text-muted-foreground">Blood Banks Found</span>
             </div>
             <p className="text-2xl font-bold">{bloodBanks.length || totalBanks}</p>
           </div>
-          <div className="p-4 rounded-xl bg-orange-500/10 border border-orange-500/20">
+          <div className="p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2 mb-2">
-              <Clock className="w-5 h-5 text-orange-400" />
+              <Clock className="w-4 h-4 text-primary" />
               <span className="text-sm text-muted-foreground">Active Requests</span>
             </div>
             <p className="text-2xl font-bold">{bloodRequests.length}</p>
           </div>
-          <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/20">
+          <div className="p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2 mb-2">
-              <Heart className="w-5 h-5 text-green-400" />
-              <span className="text-sm text-muted-foreground">Lives Saved</span>
+              <Heart className="w-4 h-4 text-primary" />
+              <span className="text-sm text-muted-foreground">Upcoming Donation Camps</span>
             </div>
-            <p className="text-2xl font-bold">1,247</p>
+            <p className="text-2xl font-bold">{bloodCamps.length}</p>
           </div>
         </div>
 
@@ -344,7 +344,7 @@ export default function BloodBankPage() {
             <select
               value={searchRadius}
               onChange={(e) => setSearchRadius(e.target.value)}
-              className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm"
+              className="px-4 py-2 rounded-lg bg-card border border-border text-sm text-foreground"
             >
               <option value="10">10 km</option>
               <option value="25">25 km</option>
@@ -354,7 +354,7 @@ export default function BloodBankPage() {
             <Button
               onClick={getLocation}
               disabled={loading}
-              className="flex-1 rounded-xl bg-rose-600 hover:bg-rose-500"
+              className="flex-1 rounded-lg bg-red-600 hover:bg-red-700 text-white"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -369,7 +369,7 @@ export default function BloodBankPage() {
               variant="outline"
               onClick={() => fetchBloodBanks(location.lat, location.lng)}
               disabled={loading}
-              className="rounded-xl"
+              className="rounded-lg"
             >
               <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
               Refresh
@@ -378,15 +378,15 @@ export default function BloodBankPage() {
         </div>
 
         {!isDonor && (
-          <div className="p-4 rounded-xl bg-gradient-to-r from-rose-500/10 to-red-500/10 border border-rose-500/20">
-            <div className="flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-secondary border border-border">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="font-medium">Become a Blood Donor</p>
+                <p className="font-medium">Become a Volunteer Blood Donor</p>
                 <p className="text-sm text-muted-foreground">
-                  Save lives by registering as a volunteer blood donor
+                  Register in the verified regional donor directory
                 </p>
               </div>
-              <Button onClick={handleDonorSignup} className="rounded-xl bg-rose-600 hover:bg-rose-500">
+              <Button onClick={handleDonorSignup} className="rounded-lg">
                 <Plus className="w-4 h-4 mr-2" />
                 Register
               </Button>
@@ -556,7 +556,7 @@ export default function BloodBankPage() {
             <div className="text-center py-8">
               <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
               <p className="text-muted-foreground mb-2">No urgent blood requests</p>
-              <p className="text-sm text-muted-foreground">Click "Find Blood Banks Near Me" to see requests from nearby hospitals</p>
+              <p className="text-sm text-muted-foreground">Click &ldquo;Find Blood Banks Near Me&rdquo; to see requests from nearby hospitals</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -656,7 +656,7 @@ export default function BloodBankPage() {
                   key={donor._id}
                   className="flex items-center gap-4 p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white font-bold">
+                  <div className="w-11 h-11 rounded-lg bg-red-600 flex items-center justify-center text-white font-bold">
                     {donor.bloodType}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -688,35 +688,34 @@ export default function BloodBankPage() {
         >
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
-                <Tent className="w-5 h-5 text-white" />
+              <div className="w-10 h-10 rounded-lg bg-secondary border border-border flex items-center justify-center">
+                <Tent className="w-5 h-5 text-primary" />
               </div>
               <h2 className="text-lg font-semibold">Nearby Blood Donation Camps</h2>
             </div>
-            <Badge className="bg-purple-500/20 text-purple-400">
+            <Badge variant="outline">
               {bloodCamps.length} camps
             </Badge>
           </div>
 
           {campsLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
             </div>
           ) : bloodCamps.length === 0 ? (
             <p className="text-center text-muted-foreground py-8">
-              Click "Find Blood Banks Near Me" to discover nearby camps
+              Click &ldquo;Find Blood Banks Near Me&rdquo; to discover nearby camps
             </p>
           ) : (
             <div className="space-y-4 max-h-[400px] overflow-y-auto">
               {bloodCamps.map((camp) => (
-                <motion.div
+                <div
                   key={camp.id}
-                  whileHover={{ scale: 1.01 }}
-                  className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-purple-500/30 transition-all"
+                  className="p-4 rounded-xl bg-secondary border border-border"
                 >
                   <div className="flex items-start justify-between mb-2">
                     <h3 className="font-semibold">{camp.name}</h3>
-                    <Badge className="bg-purple-500/20 text-purple-400">
+                    <Badge variant="outline">
                       {camp.distance} km
                     </Badge>
                   </div>
@@ -748,7 +747,7 @@ export default function BloodBankPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="rounded-lg bg-purple-600 hover:bg-purple-500"
+                      className="rounded-lg"
                       onClick={() => {
                         window.open(
                           `https://www.google.com/maps/dir/?api=1&destination=${camp.latitude},${camp.longitude}`,
@@ -760,7 +759,7 @@ export default function BloodBankPage() {
                       Directions
                     </Button>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           )}
@@ -820,7 +819,7 @@ export default function BloodBankPage() {
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-md"
+              className="bg-card border border-border rounded-xl p-6 w-full max-w-md shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-6">

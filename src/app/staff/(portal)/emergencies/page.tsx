@@ -19,10 +19,10 @@ import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
 const PRIORITY_STYLES: Record<string, string> = {
-  critical: "bg-red-500/20 text-red-400 border-red-500/40",
-  high: "bg-orange-500/20 text-orange-400 border-orange-500/40",
-  medium: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-  low: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+  critical: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/35",
+  high: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
+  medium: "bg-secondary text-foreground border-border",
+  low: "bg-secondary text-muted-foreground border-border",
 };
 
 export default function StaffEmergenciesPage() {
@@ -356,7 +356,7 @@ export default function StaffEmergenciesPage() {
                           "Marked ambulance in transit"
                         )
                       }
-                      className="rounded-lg bg-blue-600 hover:bg-blue-500 text-white gap-1.5"
+                      className="rounded-lg gap-1.5"
                     >
                       <Navigation className="w-4 h-4" />
                       Mark In Transit

@@ -1,4 +1,4 @@
-"""JWT helpers and DRF authentication compatible with existing frontend Bearer tokens."""
+"""JWT helpers and DRF authentication supporting Bearer headers and HttpOnly cookies."""
 
 from datetime import datetime, timedelta, timezone as dt_timezone
 import jwt
@@ -7,6 +7,9 @@ from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 from .models import User
+
+AUTH_COOKIE_NAME = "med_auth_token"
+PORTAL_COOKIE_NAME = "med_portal"
 
 
 def create_jwt_token(user: User, portal=None) -> str:
@@ -35,14 +38,56 @@ def decode_jwt_token(token: str):
         return None
 
 
-def get_user_from_request(request):
-    """Return authenticated User from Authorization header, or None."""
+def attach_auth_cookies(response, user: User, token: str, portal=None):
+    """Attach HttpOnly session JWT cookie and portal hint cookie for SSR/edge route guards."""
+    normalized_portal = portal if portal in {"patient", "staff"} else (
+        "staff" if user.role in {"doctor", "hospital", "admin"} else "patient"
+    )
+    is_secure = not getattr(settings, "DEBUG", True)
+    response.set_cookie(
+        AUTH_COOKIE_NAME,
+        token,
+        max_age=7 * 24 * 3600,
+        httponly=True,
+        secure=is_secure,
+        samesite="Lax",
+        path="/",
+    )
+    response.set_cookie(
+        PORTAL_COOKIE_NAME,
+        normalized_portal,
+        max_age=7 * 24 * 3600,
+        httponly=False,
+        secure=is_secure,
+        samesite="Lax",
+        path="/",
+    )
+    return response
+
+
+def clear_auth_cookies(response):
+    """Remove auth cookies cleanly on logout."""
+    response.delete_cookie(AUTH_COOKIE_NAME, path="/")
+    response.delete_cookie(PORTAL_COOKIE_NAME, path="/")
+    return response
+
+
+def _extract_token_from_request(request):
+    """Extract Bearer token from Authorization header first, or fallback HttpOnly cookie."""
     auth_header = request.headers.get("Authorization") or request.META.get(
         "HTTP_AUTHORIZATION", ""
     )
-    if not auth_header.startswith("Bearer "):
-        return None
-    token = auth_header.split(" ", 1)[1].strip()
+    if auth_header.startswith("Bearer "):
+        return auth_header.split(" ", 1)[1].strip(), "header"
+    cookie_token = (request.COOKIES.get(AUTH_COOKIE_NAME) or "").strip()
+    if cookie_token:
+        return cookie_token, "cookie"
+    return "", None
+
+
+def get_user_from_request(request):
+    """Return authenticated User from Authorization header or HttpOnly cookie, or None."""
+    token, _ = _extract_token_from_request(request)
     if not token:
         return None
     payload = decode_jwt_token(token)
@@ -83,31 +128,33 @@ def verify_emergency_access_token(token: str, emergency_id: int) -> bool:
 
 
 class JWTAuthentication(BaseAuthentication):
-    """DRF authentication class verifying Bearer JWT tokens."""
+    """DRF authentication class verifying Bearer JWT tokens and HttpOnly session cookies."""
 
     def authenticate_header(self, request):
         """Return WWW-Authenticate challenge so DRF emits 401 instead of 403 on bad tokens."""
         return 'Bearer realm="api"'
 
     def authenticate(self, request):
-        auth_header = request.headers.get("Authorization") or request.META.get(
-            "HTTP_AUTHORIZATION", ""
-        )
-        if not auth_header.startswith("Bearer "):
+        token, source = _extract_token_from_request(request)
+        if not source:
             return None
-
-        token = auth_header.split(" ", 1)[1].strip()
         if not token:
-            raise AuthenticationFailed("Invalid token")
+            if source == "header":
+                raise AuthenticationFailed("Invalid token")
+            return None
 
         payload = decode_jwt_token(token)
         if not payload or "userId" not in payload:
-            raise AuthenticationFailed("Invalid or expired token")
+            if source == "header":
+                raise AuthenticationFailed("Invalid or expired token")
+            return None
 
         try:
             user = User.objects.get(id=int(payload["userId"]), is_active=True)
         except (User.DoesNotExist, ValueError, TypeError) as exc:
-            raise AuthenticationFailed("User not found") from exc
+            if source == "header":
+                raise AuthenticationFailed("User not found") from exc
+            return None
 
         user._token_portal = payload.get("portal")
         return (user, token)

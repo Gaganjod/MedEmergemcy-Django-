@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MedEmergency Portal
 
-## Getting Started
+Full-stack medical emergency coordination, hospital bed reservation, and patient care platform built with Next.js (App Router + Tailwind CSS) and Django REST Framework + MongoDB (`MedicalDjango`).
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Frontend (`src/`):** Next.js 15 App Router with React 19, shadcn/ui primitives, interactive Leaflet maps (`/emergency`, `/dashboard/hospitals`, `/admin/fleet`), role-isolated workspaces, and HttpOnly cookie + JWT authentication enforced via Edge middleware (`src/middleware.ts`).
+- **Backend (`backend/`):** Django 5 + Django REST Framework API (`/api/*`), Django MVT console (`/django/*`), Django Admin (`/django-admin/*`), SQL ORM storage (`SQLite` locally or Postgres via `DATABASE_URL`), and automatic real-time synchronization & cold-start hydration with MongoDB database **`MedicalDjango`**.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Portals & Key Routes
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Public:** `/` (Landing), `/emergency` (SOS request & status), `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy`, `/login`, `/register`, `/forgot-password`, `/reset-password`
+- **Patient Portal (`/dashboard`):** Care overview, `/dashboard/hospitals` (Interactive map + bed booking + OSRM turn-by-turn routes), `/dashboard/specialists`, `/dashboard/appointments`, `/dashboard/records` (Document upload & download), `/dashboard/prescriptions`, `/dashboard/medicines`, `/dashboard/reminders`, `/dashboard/blood-bank`, `/dashboard/symptoms`, `/dashboard/profile`, `/dashboard/settings`
+- **Medical Staff Portal (`/staff`):** `/staff/login`, Command Center (`/staff`), Ambulance & ER Dispatch (`/staff/emergencies`), Appointment Approvals (`/staff/appointments`), Beds & Ward Tariffs (`/staff/beds`), Pharmacy & Rx (`/staff/medicines`), Blood Bank (`/staff/blood-bank`)
+- **System Admin Workspace (`/admin`):** System Overview (`/admin`), Users & Roles (`/admin/users`), Hospitals (`/admin/hospitals`), Fleet & Emergencies (`/admin/fleet`), Blood Banks (`/admin/blood-bank`), Appointments & Audit Logs (`/admin/audit`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Local Development
 
-## Learn More
+1. Configure `.env.local` (see `.env.example`) with `MONGODB_DB_NAME=MedicalDjango` and `LOCAL_MONGODB_URI=mongodb://127.0.0.1:27017/`.
+2. Start Django backend & seed database (`MedicalDjango` synced automatically):
+   ```powershell
+   backend\.venv\Scripts\python.exe backend\manage.py migrate
+   backend\.venv\Scripts\python.exe backend\manage.py seed_portal
+   backend\.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
+   ```
+3. Start Next.js frontend:
+   ```powershell
+   npm install
+   npm run dev
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+## Verification
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- TypeScript check: `npx tsc --noEmit`
+- ESLint check: `npm run lint`
+- Django test suite: `backend\.venv\Scripts\python.exe backend\manage.py test portal`
+- Production build: `npm run build`
