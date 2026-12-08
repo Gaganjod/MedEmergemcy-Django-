@@ -32,8 +32,10 @@ import {
   X,
 } from "lucide-react";
 import { useEmergencyStore, useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 import type { EmergencyType, EmergencyStatus } from "@/lib/types";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const emergencyTypes = [
   { value: "cardiac", label: "Heart Attack / Chest Pain", icon: Heart, color: "text-red-400" },
@@ -47,18 +49,20 @@ const emergencyTypes = [
 ];
 
 const statusSteps = [
-  { status: "pending", label: "Request Sent", icon: AlertTriangle },
-  { status: "accepted", label: "Hospital Accepted", icon: Building2 },
-  { status: "ambulance_dispatched", label: "Ambulance Dispatched", icon: Ambulance },
-  { status: "ambulance_arriving", label: "Ambulance Arriving", icon: Navigation },
-  { status: "ambulance_arrived", label: "Help Arrived", icon: CheckCircle },
+  { status: "pending", label: "Pending Approval", icon: AlertTriangle },
+  { status: "accepted", label: "Staff Approved", icon: Building2 },
+  { status: "ambulance_dispatched", label: "Ambulance Sent", icon: Ambulance },
+  { status: "in_transit", label: "On The Way", icon: Navigation },
+  { status: "arrived", label: "Help Arrived", icon: CheckCircle },
 ];
 
 export default function EmergencyPage() {
   const [step, setStep] = useState<"initial" | "form" | "tracking">("initial");
   const [emergencyType, setEmergencyType] = useState<EmergencyType>("cardiac");
   const [description, setDescription] = useState("");
-  const [location, setLocation] = useState({ lat: 0, lng: 0, address: "" });
+  const [patientName, setPatientName] = useState("");
+  const [patientPhone, setPatientPhone] = useState("");
+  const [location, setLocation] = useState({ lat: 31.326, lng: 75.5762, address: "Jalandhar, Punjab (Default)" });
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -69,13 +73,38 @@ export default function EmergencyPage() {
   const [ambulances, setAmbulances] = useState<any[]>([]);
   const [loadingAmbulances, setLoadingAmbulances] = useState(false);
   const [assignedAmbulance, setAssignedAmbulance] = useState<any>(null);
+  const [myActiveRequest, setMyActiveRequest] = useState<any>(null);
+  const [cancelToken, setCancelToken] = useState<string>("");
 
-  const { user } = useAuthStore();
-  const { activeEmergency, setActiveEmergency, updateEmergencyStatus } = useEmergencyStore();
+  const { user, token } = useAuthStore();
+  const { activeEmergency, setActiveEmergency } = useEmergencyStore();
 
-  const [currentStatus, setCurrentStatus] = useState<EmergencyStatus>("pending");
+  const [currentStatus, setCurrentStatus] = useState<string>("pending");
   const [eta, setEta] = useState(8);
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (user) {
+      setPatientName((prev) => prev || user.name || "");
+      setPatientPhone((prev) => prev || user.phone || "");
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!token) return;
+    apiFetch("/api/emergency?patientId=me", { suppressAuthRedirect: true })
+      .then((res) => {
+        if (!res.ok) return;
+        const list = res.data.emergencies || [];
+        const active = list.find(
+          (e: any) => !["completed", "cancelled"].includes(e.status)
+        );
+        if (active) {
+          setMyActiveRequest(active);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
 
   const fetchNearestHospital = async (lat: number, lng: number) => {
     setLoadingHospital(true);
@@ -120,30 +149,35 @@ export default function EmergencyPage() {
     }
   };
 
-  const detectLocation = useCallback(async () => {
+  const detectLocation = useCallback(async (silentOrEvent?: boolean | React.MouseEvent) => {
+    const isSilent = silentOrEvent === true;
     setIsLocating(true);
     setLocationError(null);
     
-    const setDefaultLocation = () => {
+    const setDefaultLocation = async () => {
+      const defaultLat = 31.326;
+      const defaultLng = 75.5762;
       setLocation({
-        lat: 40.7128,
-        lng: -74.006,
-        address: "Location unavailable - please enable location services",
+        lat: defaultLat,
+        lng: defaultLng,
+        address: "Jalandhar, Punjab (GPS fallback)",
       });
-      setLocationError("Could not detect location. Please enable location access in your browser.");
+      setLocationError(null);
+      await Promise.all([
+        fetchNearestHospital(defaultLat, defaultLng),
+        fetchNearbyAmbulances(defaultLat, defaultLng),
+      ]);
       setIsLocating(false);
     };
 
     if (!("geolocation" in navigator)) {
-      toast.error("Geolocation not supported by your browser");
-      setDefaultLocation();
+      await setDefaultLocation();
       return;
     }
 
     const timeoutId = setTimeout(() => {
-      toast.error("Location detection timed out");
-      setDefaultLocation();
-    }, 10000);
+      void setDefaultLocation();
+    }, 6000);
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -175,7 +209,9 @@ export default function EmergencyPage() {
             fetchNearbyAmbulances(latitude, longitude)
           ]);
           
-          toast.success("Location detected successfully!");
+          if (!isSilent) {
+            toast.success("GPS location updated", { id: "sos-location", duration: 2200 });
+          }
         } catch {
           setLocation({
             lat: latitude,
@@ -192,54 +228,68 @@ export default function EmergencyPage() {
       },
       (error) => {
         clearTimeout(timeoutId);
-        if (error.code === error.PERMISSION_DENIED) {
-          toast.error("Location permission denied. Please enable location access.");
-        } else {
-          toast.error("Could not detect location");
-        }
-        setDefaultLocation();
+        void setDefaultLocation();
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
     );
   }, []);
 
   useEffect(() => {
-    detectLocation();
+    void detectLocation(true);
   }, [detectLocation]);
 
-  useEffect(() => {
-    if (step === "tracking") {
-      const statusSequence: EmergencyStatus[] = [
-        "pending",
-        "accepted",
-        "ambulance_dispatched",
-        "ambulance_arriving",
-        "ambulance_arrived",
-      ];
-      let currentIndex = 0;
-
-      const statusInterval = setInterval(() => {
-        if (currentIndex < statusSequence.length - 1) {
-          currentIndex++;
-          setCurrentStatus(statusSequence[currentIndex]);
-          setProgress((currentIndex / (statusSequence.length - 1)) * 100);
-
-          if (currentIndex === statusSequence.length - 1) {
-            toast.success("Help has arrived!");
-          }
-        }
-      }, 3000);
-
-      const etaInterval = setInterval(() => {
-        setEta((prev) => Math.max(0, prev - 1));
-      }, 60000);
-
-      return () => {
-        clearInterval(statusInterval);
-        clearInterval(etaInterval);
-      };
+  const syncEmergencyTrackingState = useCallback((emg: any) => {
+    if (!emg) return;
+    setActiveEmergency(emg);
+    setMyActiveRequest(emg);
+    setCurrentStatus(emg.status || "pending");
+    if (typeof emg.estimatedArrival === "number") {
+      setEta(emg.estimatedArrival);
     }
-  }, [step]);
+    if (emg.assignedHospitalId) {
+      setNearestHospital(emg.assignedHospitalId);
+    }
+    if (emg.assignedAmbulance) {
+      setAssignedAmbulance(emg.assignedAmbulance);
+    } else if (emg.assignedAmbulanceId) {
+      setAssignedAmbulance({
+        vehicleNumber: emg.assignedAmbulanceId,
+        driverName: "Assigned Driver",
+        driverPhone: "108",
+      });
+    } else {
+      setAssignedAmbulance(null);
+    }
+
+    const idx = statusSteps.findIndex((s) => s.status === emg.status);
+    if (idx >= 0) {
+      setProgress((idx / (statusSteps.length - 1)) * 100);
+    } else if (emg.status === "completed") {
+      setProgress(100);
+    } else {
+      setProgress(0);
+    }
+  }, [setActiveEmergency]);
+
+  useEffect(() => {
+    if (step !== "tracking" || !activeEmergency?.id) return;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/api/emergency?id=${encodeURIComponent(activeEmergency.id)}`);
+        const data = await res.json();
+        if (data.success && data.emergency) {
+          syncEmergencyTrackingState(data.emergency);
+        }
+      } catch {
+        // retry on next tick
+      }
+    };
+
+    pollStatus();
+    const interval = setInterval(pollStatus, 3000);
+    return () => clearInterval(interval);
+  }, [step, activeEmergency?.id, syncEmergencyTrackingState]);
 
   const handlePanicTap = () => {
     const now = Date.now();
@@ -257,32 +307,69 @@ export default function EmergencyPage() {
   };
 
   const handleEmergencySubmit = async () => {
+    const resolvedName = (patientName || user?.name || "Patient").trim();
+    const resolvedPhone = (patientPhone || user?.phone || "+91-9876543210").trim();
     setIsSubmitting(true);
 
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      const res = await apiFetch("/api/emergency", {
+        method: "POST",
+        suppressAuthRedirect: true,
+        body: JSON.stringify({
+          patientName: resolvedName,
+          patientPhone: resolvedPhone,
+          emergencyType,
+          notes: description,
+          location,
+          assignedHospitalId: nearestHospital?.id,
+        }),
+      });
+      if (!res.ok || !res.data.emergency) {
+        toast.error(res.error || "Unable to submit SOS request");
+        setIsSubmitting(false);
+        return;
+      }
 
-    const newEmergency = {
-      id: `emg_${Date.now()}`,
-      patientId: user?.id || "guest",
-      patientName: user?.name || "Guest User",
-      patientPhone: user?.phone || "",
-      location,
-      emergencyType,
-      description,
-      severity: "critical" as const,
-      status: "pending" as EmergencyStatus,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+      if (res.data.cancelToken) {
+        setCancelToken(res.data.cancelToken);
+      }
+      syncEmergencyTrackingState(res.data.emergency);
+      setStep("tracking");
+      toast.success("SOS sent! Waiting for medical staff approval & ambulance dispatch.");
+    } catch {
+      toast.error("Failed to contact emergency server");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-    setActiveEmergency(newEmergency);
-    setStep("tracking");
-    setIsSubmitting(false);
-    toast.success("Emergency request submitted! Help is on the way.");
+  const handleCancelEmergency = async () => {
+    if (activeEmergency?.id) {
+      await apiFetch("/api/emergency", {
+        method: "PATCH",
+        suppressAuthRedirect: true,
+        body: JSON.stringify({
+          id: activeEmergency.id,
+          status: "cancelled",
+          ...(cancelToken ? { cancelToken } : {}),
+        }),
+      }).catch(() => {});
+    }
+    setCancelToken("");
+    setStep("initial");
+    setActiveEmergency(null);
+    setMyActiveRequest(null);
+    setAssignedAmbulance(null);
+    setCurrentStatus("pending");
+    setProgress(0);
+    setEta(8);
+    toast.info("Emergency request cancelled");
   };
 
   const getCurrentStatusIndex = () => {
-    return statusSteps.findIndex((s) => s.status === currentStatus);
+    if (currentStatus === "completed") return statusSteps.length - 1;
+    const idx = statusSteps.findIndex((s) => s.status === currentStatus);
+    return idx >= 0 ? idx : 0;
   };
 
   return (
@@ -301,12 +388,15 @@ export default function EmergencyPage() {
             </span>
           </Link>
 
-          <a href="tel:911">
-            <Button variant="outline" className="rounded-xl gap-2 border-red-500/30 text-red-400">
-              <Phone className="w-4 h-4" />
-              Call 911
-            </Button>
-          </a>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <a href="tel:108">
+              <Button variant="outline" className="rounded-xl gap-2 border-red-500/30 text-red-400">
+                <Phone className="w-4 h-4" />
+                Call 108
+              </Button>
+            </a>
+          </div>
         </div>
       </header>
 
@@ -363,6 +453,29 @@ export default function EmergencyPage() {
                 <p className="text-sm text-muted-foreground mt-6">
                   Tap 5 times rapidly for silent emergency alert
                 </p>
+
+                {myActiveRequest && (
+                  <div className="mt-6 glass-card p-4 border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-amber-300">
+                        Active SOS Request #{myActiveRequest.id}
+                      </p>
+                      <p className="text-sm font-medium capitalize">
+                        Status: {myActiveRequest.status.replaceAll("_", " ")} • {myActiveRequest.emergencyType}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        syncEmergencyTrackingState(myActiveRequest);
+                        setStep("tracking");
+                      }}
+                      className="rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold"
+                    >
+                      Track Live Status
+                    </Button>
+                  </div>
+                )}
               </motion.div>
 
               <motion.div
@@ -407,6 +520,11 @@ export default function EmergencyPage() {
                         <p className="text-xs text-green-400">
                           {nearestHospital.phone || "Contact info unavailable"}
                         </p>
+                        {typeof nearestHospital.totalBeds === "number" && (
+                          <p className="text-xs text-blue-300 mt-0.5">
+                            {nearestHospital.availableBeds ?? 0} / {nearestHospital.totalBeds} beds available
+                          </p>
+                        )}
                       </>
                     ) : (
                       <p className="font-medium text-sm">No hospitals found nearby</p>
@@ -461,6 +579,29 @@ export default function EmergencyPage() {
                           <p className="text-sm font-medium">{type.label}</p>
                         </motion.button>
                       ))}
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="patientName">Patient Name</Label>
+                      <Input
+                        id="patientName"
+                        placeholder="Full name"
+                        value={patientName}
+                        onChange={(e) => setPatientName(e.target.value)}
+                        className="mt-2 h-11 rounded-xl bg-secondary/50 border-white/10"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="patientPhone">Contact Phone</Label>
+                      <Input
+                        id="patientPhone"
+                        placeholder="+91-9876543210"
+                        value={patientPhone}
+                        onChange={(e) => setPatientPhone(e.target.value)}
+                        className="mt-2 h-11 rounded-xl bg-secondary/50 border-white/10"
+                      />
                     </div>
                   </div>
 
@@ -538,8 +679,23 @@ export default function EmergencyPage() {
                       <Ambulance className="w-6 h-6 text-white" />
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold">Help is on the way!</h2>
-                      <p className="text-sm text-muted-foreground">Emergency ID: {activeEmergency?.id?.slice(-8)}</p>
+                      <h2 className="text-xl font-bold">
+                        {currentStatus === "pending" && "Waiting for Medical Staff Approval"}
+                        {currentStatus === "accepted" && "Approved by Hospital Staff"}
+                        {currentStatus === "ambulance_dispatched" && "Ambulance Dispatched!"}
+                        {currentStatus === "in_transit" && "Ambulance Is On The Way!"}
+                        {currentStatus === "arrived" && "Ambulance Has Arrived!"}
+                        {currentStatus === "completed" && "Emergency Care Completed"}
+                        {currentStatus === "cancelled" && "Emergency Request Cancelled"}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Emergency ID: #{activeEmergency?.id} • Live updates every 3s
+                      </p>
+                      {activeEmergency?.triageNotes && (
+                        <p className="text-xs text-blue-300 mt-1">
+                          Staff Note: {activeEmergency.triageNotes}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="text-right">
@@ -592,8 +748,8 @@ export default function EmergencyPage() {
                     </div>
                     <p className="font-semibold">{nearestHospital?.name || "General Hospital"}</p>
                     <p className="text-sm text-muted-foreground">{nearestHospital?.address || "Nearby location"}</p>
-                    <a href={`tel:${nearestHospital?.phone || "911"}`} className="text-sm text-blue-400 hover:text-blue-300 mt-2 inline-block">
-                      {nearestHospital?.phone || "Call 911"}
+                    <a href={`tel:${nearestHospital?.phone || "108"}`} className="text-sm text-blue-400 hover:text-blue-300 mt-2 inline-block">
+                      {nearestHospital?.phone || "Call 108"}
                     </a>
                   </div>
 
@@ -602,11 +758,29 @@ export default function EmergencyPage() {
                       <Ambulance className="w-5 h-5 text-green-400" />
                       <span className="font-medium">Ambulance Details</span>
                     </div>
-                    <p className="font-semibold">{assignedAmbulance?.vehicleNumber || "Ambulance assigned"}</p>
-                    <p className="text-sm text-muted-foreground">Driver: {assignedAmbulance?.driverName || "Driver assigned"}</p>
-                    <a href={`tel:${assignedAmbulance?.driverPhone || "911"}`} className="text-sm text-blue-400 hover:text-blue-300 mt-2 inline-block">
-                      {assignedAmbulance?.driverPhone || "Call Driver"}
-                    </a>
+                    {assignedAmbulance || currentStatus === "ambulance_dispatched" || currentStatus === "in_transit" || currentStatus === "arrived" ? (
+                      <>
+                        <p className="font-semibold">
+                          {assignedAmbulance?.vehicleNumber || "Ambulance unit assigned"}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Driver: {assignedAmbulance?.driverName || "Assigned by hospital"}
+                        </p>
+                        <a
+                          href={`tel:${assignedAmbulance?.driverPhone || "108"}`}
+                          className="text-sm text-blue-400 hover:text-blue-300 mt-2 inline-block"
+                        >
+                          {assignedAmbulance?.driverPhone || "Call 108"}
+                        </a>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-amber-300">Pending Staff Dispatch</p>
+                        <p className="text-sm text-muted-foreground">
+                          Medical staff are reviewing your SOS request and will assign an ambulance shortly.
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -630,21 +804,15 @@ export default function EmergencyPage() {
               </div>
 
               <div className="flex gap-4">
-                <a href="tel:911" className="flex-1">
+                <a href="tel:108" className="flex-1">
                   <Button variant="outline" className="w-full rounded-xl gap-2 h-12">
                     <Phone className="w-4 h-4" />
-                    Call 911
+                    Call 108
                   </Button>
                 </a>
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    setStep("initial");
-                    setActiveEmergency(null);
-                    setCurrentStatus("pending");
-                    setProgress(0);
-                    setEta(8);
-                  }}
+                  onClick={handleCancelEmergency}
                   className="flex-1 rounded-xl gap-2 h-12 border-red-500/30 text-red-400 hover:bg-red-500/10"
                 >
                   <X className="w-4 h-4" />

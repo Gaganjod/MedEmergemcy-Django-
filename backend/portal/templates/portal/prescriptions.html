@@ -1,0 +1,62 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Prescription Search | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill pill-green">Protected by @login_required</span>
+  <h1 style="margin:0.5rem 0 0.35rem;">Prescription Search &amp; Vault</h1>
+  <form method="get" action="{% url 'django-prescriptions' %}" style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.75rem;">
+    <input
+      type="text"
+      name="q"
+      value="{{ query }}"
+      placeholder="Search by Rx code, doctor, diagnosis, or medicine..."
+      style="flex:1; min-width:220px; padding:0.6rem 0.8rem; border-radius:8px; border:1px solid var(--border); background:#0d0d14; color:var(--text);"
+    />
+    <button class="btn" type="submit">Search Rx</button>
+    {% if query %}
+      <a class="btn btn-secondary" href="{% url 'django-prescriptions' %}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="grid" style="grid-template-columns: 1fr 1.35fr;">
+  <div class="card">
+    <h2 style="margin-top:0;">Add Prescription (ModelForm)</h2>
+    <form method="post" action="{% url 'django-prescriptions' %}">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button class="btn" type="submit">Save Prescription</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Matching Prescriptions ({{ prescriptions|length }})</h2>
+    {% for rx in prescriptions %}
+      <div style="padding:0.85rem 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>{{ rx.rx_code }} &mdash; {{ rx.diagnosis }}</strong>
+          <span class="pill">{{ rx.issued_date }}</span>
+        </div>
+        <div class="muted" style="margin:0.25rem 0;">{{ rx.doctor_name }} &bull; {{ rx.hospital_name }}</div>
+        <div><strong>Medicines:</strong> {{ rx.medicines_summary }}</div>
+        {% if rx.notes %}
+          <div class="muted" style="margin-top:0.25rem;">{{ rx.notes }}</div>
+        {% endif %}
+        <div style="margin-top:0.4rem;">
+          <a href="{% url 'django-medicines' %}?q={{ rx.medicines_summary|slice:':20'|urlencode }}">Check Medicines in Stock &rarr;</a>
+        </div>
+      </div>
+    {% empty %}
+      <p class="muted">No prescriptions found.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

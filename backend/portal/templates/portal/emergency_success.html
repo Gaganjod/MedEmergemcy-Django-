@@ -1,0 +1,34 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Emergency Dispatched #{{ emergency.id }} | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill pill-green">POST-Redirect-GET Confirmed</span>
+  <h1 style="margin:0.5rem 0 0.3rem;">Emergency Request #{{ emergency.id }} Confirmed</h1>
+  <p class="muted" style="margin-top:0;">
+    Emergency ID saved to your Django session (<code>request.session["last_emergency_id"]</code>).
+  </p>
+
+  <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
+
+  <p><strong>Patient Name:</strong> {{ emergency.patient_name }}</p>
+  <p><strong>Contact Phone:</strong> {{ emergency.patient_phone }}</p>
+  <p><strong>Emergency Type:</strong> {{ emergency.emergency_type|title }}</p>
+  <p><strong>Incident Address:</strong> {{ emergency.address }}</p>
+  <p><strong>Status:</strong> <span class="pill pill-red">{{ emergency.status|upper }}</span></p>
+  <p>
+    <strong>Assigned Hospital:</strong>
+    {% if emergency.assigned_hospital %}
+      <a href="{% url 'django-hospital-detail' emergency.assigned_hospital.id %}">{{ emergency.assigned_hospital.name }}</a>
+    {% else %}
+      <span class="muted">Awaiting hospital assignment</span>
+    {% endif %}
+  </p>
+
+  <div style="margin-top:1.25rem; display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <a class="btn" href="{% url 'django-emergency' %}">Submit Another Request</a>
+    <a class="btn btn-secondary" href="{% url 'django-home' %}">Back to Overview</a>
+  </div>
+</div>
+{% endblock %}

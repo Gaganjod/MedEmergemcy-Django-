@@ -7,14 +7,9 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight, User, Phone, Building2, Stethoscope, Shield } from "lucide-react";
+import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight, User, Phone } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
 import { toast } from "sonner";
-
-const roles = [
-  { value: "patient", label: "Patient", icon: User, description: "Access emergency services and manage health records" },
-];
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -22,7 +17,6 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("patient");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -47,32 +41,19 @@ export default function RegisterPage() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name, role, phone }),
+        body: JSON.stringify({ email, password, name, role: "patient", phone }),
       });
 
       const data = await response.json();
 
-      if (response.ok) {
-        login(data.user, data.token);
+      if (response.ok && data.user && data.token) {
+        login({ ...data.user, role: "patient", activePortal: "patient" }, data.token);
         toast.success("Account created successfully!");
-
-        switch (data.user.role) {
-          case "patient":
-            router.push("/dashboard");
-            break;
-          case "doctor":
-            router.push("/doctor");
-            break;
-          case "hospital":
-            router.push("/hospital");
-            break;
-          default:
-            router.push("/dashboard");
-        }
+        router.push("/dashboard");
       } else {
         toast.error(data.error || "Registration failed");
       }
-    } catch (error) {
+    } catch {
       toast.error("Registration failed. Please try again.");
     }
 
@@ -106,30 +87,8 @@ export default function RegisterPage() {
               of Healthcare
             </h1>
             <p className="text-lg text-white/80 mb-8 max-w-md">
-              Create your account and get instant access to life-saving emergency services and manage your health journey with ease.
+              Create your patient account and get instant access to life-saving emergency SOS dispatch, nearby hospitals, bed reservations, and health records.
             </p>
-
-            <div className="space-y-6 hidden">
-              {roles.map((r, i) => (
-                <motion.div
-                  key={r.value}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.3 + i * 0.1 }}
-                  className={`flex items-start gap-4 p-4 rounded-xl transition-colors ${
-                    role === r.value ? "bg-white/20" : "bg-white/5"
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-                    <r.icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">{r.label}</h3>
-                    <p className="text-sm text-white/70">{r.description}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
           </motion.div>
         </div>
       </div>
@@ -158,24 +117,6 @@ export default function RegisterPage() {
           </div>
 
             <form onSubmit={handleRegister} className="space-y-4">
-              <div className="space-y-2 hidden">
-                <Label htmlFor="role">Account Type</Label>
-                <Select value={role} onValueChange={(value) => setRole(value)}>
-                  <SelectTrigger className="h-12 rounded-xl bg-secondary/50 border-white/10">
-                    <SelectValue placeholder="Select account type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roles.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>
-                        <div className="flex items-center gap-2">
-                          <r.icon className="w-4 h-4" />
-                          {r.label}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
 
             <div className="space-y-2">
               <Label htmlFor="name">Full Name</Label>
@@ -184,7 +125,6 @@ export default function RegisterPage() {
                 <Input
                   id="name"
                   type="text"
-                  placeholder="John Doe"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -200,7 +140,6 @@ export default function RegisterPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -216,7 +155,6 @@ export default function RegisterPage() {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="+1 (555) 000-0000"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -232,7 +170,6 @@ export default function RegisterPage() {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -240,8 +177,9 @@ export default function RegisterPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -255,7 +193,6 @@ export default function RegisterPage() {
                 <Input
                   id="confirmPassword"
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -290,13 +227,13 @@ export default function RegisterPage() {
           </p>
 
           <p className="mt-4 text-center text-xs text-muted-foreground">
-            By creating an account, you agree to our{" "}
-            <Link href="/terms" className="underline hover:text-foreground">
-              Terms of Service
+            Authorized clinician?{" "}
+            <Link href="/staff/login" className="text-emerald-400 underline hover:text-emerald-300">
+              Open Medical Staff Portal
             </Link>{" "}
-            and{" "}
-            <Link href="/privacy" className="underline hover:text-foreground">
-              Privacy Policy
+            &bull;{" "}
+            <Link href="/about" className="underline hover:text-foreground">
+              About MedEmergency
             </Link>
           </p>
         </motion.div>

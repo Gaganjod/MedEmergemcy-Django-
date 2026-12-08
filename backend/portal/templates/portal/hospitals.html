@@ -1,0 +1,70 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Hospitals Directory | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+    <div>
+      <h1 style="margin:0;">Emergency Hospitals Directory</h1>
+      <p class="muted" style="margin:0.25rem 0 0.9rem;">
+        Total matching capacity: <strong>{{ total_available_beds }}</strong> available of <strong>{{ total_capacity_beds }}</strong> hospital beds
+      </p>
+    </div>
+    <span class="pill pill-green">{{ total_available_beds }} Beds Available Now</span>
+  </div>
+  <form method="get" action="{% url 'django-hospitals' %}" style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+    <input
+      type="text"
+      name="q"
+      value="{{ query }}"
+      placeholder="Search hospitals by name or address..."
+      style="flex:1; min-width:220px; padding:0.6rem 0.8rem; border-radius:8px; border:1px solid var(--border); background:#0d0d14; color:var(--text);"
+    />
+    <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.9rem; color:var(--muted);">
+      <input type="checkbox" name="beds_only" value="1" {% if beds_only %}checked{% endif %} />
+      <span>Beds available only</span>
+    </label>
+    <button class="btn" type="submit">Search (GET)</button>
+    {% if query or beds_only %}
+      <a class="btn btn-secondary" href="{% url 'django-hospitals' %}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="grid">
+  {% for hospital in hospitals %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+        <h2 style="margin:0; font-size:1.1rem;">
+          <a href="{% url 'django-hospital-detail' hospital.id %}">{{ hospital.name }}</a>
+        </h2>
+        {% if hospital.is_emergency_available %}
+          <span class="pill pill-green">ER Open</span>
+        {% else %}
+          <span class="pill pill-red">Closed</span>
+        {% endif %}
+      </div>
+      <p class="muted" style="margin:0.5rem 0;">{{ hospital.address }}</p>
+      <p style="margin:0.35rem 0;">
+        <strong>Phone:</strong> {{ hospital.phone }}<br />
+        <strong>Total Beds:</strong> {{ hospital.total_beds }}<br />
+        <strong>Available Beds:</strong>
+        {% if hospital.available_beds > 0 %}
+          <span class="pill pill-green">{{ hospital.available_beds }} Free</span>
+        {% else %}
+          <span class="pill pill-red">Full (0 Free)</span>
+        {% endif %}
+        <br />
+        <strong>Wait Time:</strong> {{ hospital.wait_time }} min<br />
+        <strong>Bed Tariff:</strong> General &#8377;{{ hospital.get_ward_rates.general }}/day &bull; ICU &#8377;{{ hospital.get_ward_rates.icu }}/day
+      </p>
+      <a class="btn btn-secondary" href="{% url 'django-hospital-detail' hospital.id %}">View Details &amp; Update Beds</a>
+    </div>
+  {% empty %}
+    <div class="card">
+      <p class="muted" style="margin:0;">No hospitals matched your query{% if query %} "{{ query }}"{% endif %}.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

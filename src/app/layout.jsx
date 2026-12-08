@@ -1,8 +1,7 @@
 import "./globals.css";
 import { VisualEditsMessenger } from "orchids-visual-edits";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
-import Header from "@/components/Header";
 
 export const metadata = {
   title: "MedEmergency | Life-Saving Emergency Care at Your Fingertips",
@@ -11,7 +10,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Google Font */}
         <link
@@ -20,10 +19,9 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body className="antialiased bg-background text-foreground font-sans">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <Header />
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
           {children}
-          <Toaster position="top-right" richColors />
+          <Toaster position="bottom-right" richColors closeButton duration={3000} visibleToasts={3} />
           <VisualEditsMessenger />
         </ThemeProvider>
       </body>

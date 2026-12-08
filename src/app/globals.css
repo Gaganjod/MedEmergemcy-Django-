@@ -50,7 +50,8 @@
   --color-critical: var(--critical);
 }
 
-:root {
+:root,
+html.dark {
   --radius: 0.75rem;
   --background: #0a0a0f;
   --foreground: #f5f5f7;
@@ -88,6 +89,130 @@
   --success: #10b981;
   --warning: #f59e0b;
   --critical: #ef4444;
+  color-scheme: dark;
+}
+
+html.light {
+  --radius: 0.75rem;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #dc2626;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #2563eb;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --border: rgba(15, 23, 42, 0.12);
+  --input: rgba(15, 23, 42, 0.14);
+  --ring: #dc2626;
+  --chart-1: #dc2626;
+  --chart-2: #2563eb;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #8b5cf6;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #dc2626;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: rgba(15, 23, 42, 0.1);
+  --sidebar-ring: #dc2626;
+  --emergency: #dc2626;
+  --emergency-foreground: #ffffff;
+  --success: #10b981;
+  --warning: #d97706;
+  --critical: #dc2626;
+  color-scheme: light;
+}
+
+html.light .glass {
+  background-color: rgba(255, 255, 255, 0.85);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+}
+
+html.light .glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.96));
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+}
+
+html.light .grid-pattern {
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+}
+
+html.light .bg-white\/5 {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+html.light .bg-white\/10 {
+  background-color: rgba(15, 23, 42, 0.08);
+}
+
+html.light .hover\:bg-white\/5:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+html.light .hover\:bg-white\/10:hover {
+  background-color: rgba(15, 23, 42, 0.1);
+}
+
+html.light .border-white\/10 {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html.light .border-white\/20 {
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+html.light .text-blue-300,
+html.light .text-blue-400 {
+  color: #1d4ed8;
+}
+
+html.light .text-green-400,
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857;
+}
+
+html.light .text-amber-300,
+html.light .text-yellow-400 {
+  color: #b45309;
+}
+
+html.light .text-purple-300,
+html.light .text-purple-400 {
+  color: #6d28d9;
+}
+
+html.light .text-red-300,
+html.light .text-red-400 {
+  color: #dc2626;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+html.light select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+html.dark select option {
+  background-color: #12121a;
+  color: #f5f5f7;
 }
 
 @layer base {

@@ -32,14 +32,12 @@ export function HeroSection() {
   }, []);
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
-      <Link href="/" className="absolute inset-0 cursor-pointer">
-        <div className="absolute inset-0 grid-pattern" />
-      </Link>
-      <div className="absolute inset-0 radial-gradient" />
+    <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-28 pb-16">
+      <div className="absolute inset-0 grid-pattern pointer-events-none" />
+      <div className="absolute inset-0 radial-gradient pointer-events-none" />
 
       <motion.div
-        className="absolute top-1/4 left-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl"
+        className="absolute top-1/4 left-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none"
         animate={{
           x: mousePosition.x * 2,
           y: mousePosition.y * 2,
@@ -47,7 +45,7 @@ export function HeroSection() {
         transition={{ type: "spring", stiffness: 50, damping: 30 }}
       />
       <motion.div
-        className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl"
+        className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"
         animate={{
           x: -mousePosition.x * 1.5,
           y: -mousePosition.y * 1.5,
@@ -76,7 +74,7 @@ export function HeroSection() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-bold leading-tight mb-6"
+            className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.08] mb-6"
           >
             Every Second
             <br />
@@ -89,7 +87,7 @@ export function HeroSection() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
-            className="text-lg md:text-xl lg:text-2xl text-muted-foreground mb-10 max-w-3xl mx-auto"
+            className="text-base sm:text-lg lg:text-xl text-muted-foreground mb-9 max-w-2xl mx-auto"
           >
             One tap connects you to life-saving care. Real-time ambulance tracking,
             AI-powered triage, and instant hospital notifications when you need help most.
@@ -99,12 +97,12 @@ export function HeroSection() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5 }}
-            className="flex flex-col sm:flex-row gap-4 justify-center mb-16"
+            className="flex flex-col sm:flex-row gap-4 justify-center mb-12"
           >
             <Link href="/emergency">
               <Button
                 size="lg"
-                className="w-full sm:w-auto px-8 py-6 text-lg rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 emergency-pulse group"
+                className="w-full sm:w-auto px-8 py-6 text-lg rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white emergency-pulse group"
               >
                 <AlertTriangle className="w-5 h-5 mr-2" />
                 HELP NOW
@@ -136,7 +134,7 @@ export function HeroSection() {
                 transition={{ delay: 0.7 + i * 0.1 }}
                 className="text-center"
               >
-                <div className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground">
+                <div className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground tabular-nums">
                   {stat.value}
                   <span className="text-red-500">{stat.unit}</span>
                 </div>
@@ -144,20 +142,20 @@ export function HeroSection() {
               </motion.div>
             ))}
           </motion.div>
-        </motion.div>
-      </div>
 
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
-        <motion.div
-          animate={{ y: [0, 10, 0] }}
-          transition={{ duration: 2, repeat: Infinity }}
-          className="w-6 h-10 rounded-full border-2 border-white/20 flex items-start justify-center p-2"
-        >
-          <motion.div
-            animate={{ y: [0, 12, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="w-1.5 h-1.5 rounded-full bg-white/60"
-          />
+          <div className="mt-10 hidden sm:flex justify-center">
+            <motion.div
+              animate={{ y: [0, 8, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="w-6 h-10 rounded-full border-2 border-border flex items-start justify-center p-2"
+            >
+              <motion.div
+                animate={{ y: [0, 10, 0] }}
+                transition={{ duration: 2, repeat: Infinity }}
+                className="w-1.5 h-1.5 rounded-full bg-muted-foreground"
+              />
+            </motion.div>
+          </div>
         </motion.div>
       </div>
     </section>

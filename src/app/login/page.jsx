@@ -7,21 +7,9 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight, Building2, Stethoscope, User, Shield } from "lucide-react";
+import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
-import { mockUsers } from "@/lib/mock-data";
 import { toast } from "sonner";
-
-const roleIcons = {
-  patient: User,
-  doctor: Stethoscope,
-  hospital: Building2,
-  admin: Shield,
-};
-
-const demoAccounts = [
-  { email: "patient@demo.com", role: "patient", label: "Patient" },
-];
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -31,119 +19,38 @@ export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const performLogin = async (loginEmail, loginPassword) => {
     setIsLoading(true);
-
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: loginEmail,
+          password: loginPassword,
+          portal: "patient",
+        }),
       });
 
       const data = await response.json();
 
-      if (response.ok) {
-        login(data.user, data.token);
+      if (response.ok && data.user && data.token) {
+        login({ ...data.user, role: "patient", activePortal: "patient" }, data.token);
         toast.success(`Welcome back, ${data.user.name}!`);
-        
-        switch (data.user.role) {
-          case "patient":
-            router.push("/dashboard");
-            break;
-          case "doctor":
-            router.push("/doctor");
-            break;
-          case "hospital":
-            router.push("/hospital");
-            break;
-          case "admin":
-            router.push("/admin");
-            break;
-          default:
-            router.push("/dashboard");
-        }
+        router.push("/dashboard");
       } else {
-        const mockUser = mockUsers.find((u) => u.email === email);
-        if (mockUser) {
-          login(mockUser, "mock-jwt-token");
-          toast.success(`Welcome back, ${mockUser.name}!`);
-          
-          switch (mockUser.role) {
-            case "patient":
-              router.push("/dashboard");
-              break;
-            case "doctor":
-              router.push("/doctor");
-              break;
-            case "hospital":
-              router.push("/hospital");
-              break;
-            case "admin":
-              router.push("/admin");
-              break;
-          }
-        } else {
-          toast.error(data.error || "Invalid credentials");
-        }
+        toast.error(data.error || "Invalid email or password");
       }
-    } catch (error) {
-      const mockUser = mockUsers.find((u) => u.email === email);
-      if (mockUser) {
-        login(mockUser, "mock-jwt-token");
-        toast.success(`Welcome back, ${mockUser.name}!`);
-        
-        switch (mockUser.role) {
-          case "patient":
-            router.push("/dashboard");
-            break;
-          case "doctor":
-            router.push("/doctor");
-            break;
-          case "hospital":
-            router.push("/hospital");
-            break;
-          case "admin":
-            router.push("/admin");
-            break;
-        }
-      } else {
-        toast.error("Login failed. Please try again.");
-      }
+    } catch {
+      toast.error("Unable to reach Django authentication server. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
   };
 
-  const handleDemoLogin = async (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword("demo123");
-    setIsLoading(true);
-
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    const user = mockUsers.find((u) => u.email === demoEmail);
-    if (user) {
-      login(user, "mock-jwt-token");
-      toast.success(`Welcome, ${user.name}!`);
-      
-      switch (user.role) {
-        case "patient":
-          router.push("/dashboard");
-          break;
-        case "doctor":
-          router.push("/doctor");
-          break;
-        case "hospital":
-          router.push("/hospital");
-          break;
-        case "admin":
-          router.push("/admin");
-          break;
-      }
-    }
-    setIsLoading(false);
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    await performLogin(email, password);
   };
 
   return (
@@ -173,15 +80,16 @@ export default function LoginPage() {
               Our Priority
             </h1>
             <p className="text-lg text-white/80 mb-8 max-w-md">
-              Access emergency services, track ambulances, manage appointments, and keep your medical records secure - all in one place.
+              Request ambulances with live hospital approval, book appointments &amp; ward beds, and access your records and prescriptions in one place.
             </p>
 
             <div className="space-y-4">
               {[
-                "24/7 Emergency Response",
-                "Real-time Ambulance Tracking",
-                "Secure Medical Records",
-                "Video Consultations",
+                "Staff-Approved SOS & Ambulance Dispatch",
+                "Real-time Hospital Bed Reservations",
+                "Doctor Appointment Booking & Approval",
+                "Prescriptions, Medicines & Medical Records",
+                "Dedicated Medical Staff Command Portal",
               ].map((feature, i) => (
                 <motion.div
                   key={feature}
@@ -220,39 +128,11 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-8">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold mb-3">
+              Patient Portal Login
+            </span>
             <h2 className="text-3xl font-bold mb-2">Welcome Back</h2>
-            <p className="text-muted-foreground">Sign in to your account to continue</p>
-          </div>
-
-            <div className="mb-6">
-              <p className="text-sm text-muted-foreground mb-3">Quick Demo Access:</p>
-              <div className="flex justify-center">
-                {demoAccounts.map((account) => {
-                  const Icon = roleIcons[account.role];
-                  return (
-                    <motion.button
-                      key={account.email}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => handleDemoLogin(account.email)}
-                      disabled={isLoading}
-                      className="flex items-center gap-2 px-6 py-3 rounded-xl bg-secondary/50 hover:bg-secondary text-sm transition-colors disabled:opacity-50"
-                    >
-                      <Icon className="w-4 h-4 text-red-400" />
-                      {account.label}
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </div>
-
-          <div className="relative mb-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-            </div>
+            <p className="text-muted-foreground">Sign in to your patient account to continue</p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -263,7 +143,6 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -275,16 +154,21 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Link href="/forgot-password" className="text-sm text-red-400 hover:text-red-300">
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.info("Contact your hospital administrator or register a new patient account to reset credentials.")
+                  }
+                  className="text-sm text-red-400 hover:text-red-300 cursor-pointer"
+                >
                   Forgot password?
-                </Link>
+                </button>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10 h-12 rounded-xl bg-secondary/50 border-white/10"
@@ -292,8 +176,9 @@ export default function LoginPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -322,6 +207,13 @@ export default function LoginPage() {
               Sign up
             </Link>
           </p>
+
+          <div className="mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center text-sm">
+            <p className="text-muted-foreground mb-1">Are you a Doctor or Hospital Coordinator?</p>
+            <Link href="/staff/login" className="text-emerald-400 hover:text-emerald-300 font-semibold">
+              Open Separate Medical Staff Login &rarr;
+            </Link>
+          </div>
         </motion.div>
       </div>
     </div>

@@ -16,7 +16,6 @@ import {
   Thermometer,
   Wind,
   Pill,
-  Stethoscope,
   Phone,
   Calendar,
   X,
@@ -148,7 +147,7 @@ export default function SymptomChecker() {
               <p className="font-medium text-yellow-400">Disclaimer</p>
               <p className="text-muted-foreground">
                 This tool provides general guidance only and is not a substitute for professional medical advice. 
-                If you&apos;re experiencing a medical emergency, please call 911 immediately.
+                If you&apos;re experiencing a medical emergency, please call 108 (India Ambulance Helpline) immediately.
               </p>
             </div>
           </div>
@@ -326,7 +325,7 @@ export default function SymptomChecker() {
 
             <div className="glass-card p-6">
               <h3 className="text-lg font-semibold mb-4">Recommended Actions</h3>
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid gap-4">
                 <Link href="/dashboard/appointments">
                   <motion.div
                     whileHover={{ scale: 1.02 }}
@@ -336,18 +335,6 @@ export default function SymptomChecker() {
                     <p className="font-medium">Book Appointment</p>
                     <p className="text-sm text-muted-foreground">
                       Schedule a consultation with a specialist
-                    </p>
-                  </motion.div>
-                </Link>
-                <Link href="/dashboard/messages">
-                  <motion.div
-                    whileHover={{ scale: 1.02 }}
-                    className="p-4 rounded-xl bg-green-500/10 border border-green-500/20 cursor-pointer"
-                  >
-                    <Stethoscope className="w-6 h-6 text-green-400 mb-2" />
-                    <p className="font-medium">Chat with Doctor</p>
-                    <p className="text-sm text-muted-foreground">
-                      Get instant advice from our medical team
                     </p>
                   </motion.div>
                 </Link>

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 
 const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -53,29 +54,29 @@ export default function ProfilePage() {
 
   const fetchProfile = async () => {
     try {
-      const response = await fetch("/api/profile", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (data.success) {
+      const res = await apiFetch("/api/profile");
+      if (res.ok && res.data.success && res.data.user) {
+        const u = res.data.user;
         setProfileData({
-          name: data.user.name || "",
-          email: data.user.email || "",
-          phone: data.user.phone || "",
-          height: data.user.height || "",
-          weight: data.user.weight || "",
-          bloodType: data.user.bloodType || "",
-          dateOfBirth: data.user.dateOfBirth ? data.user.dateOfBirth.split('T')[0] : "",
-          address: data.user.address || "",
-          emergencyContact: data.user.emergencyContact || "",
-          medicalConditions: data.user.medicalConditions?.join(", ") || "",
-          allergies: data.user.allergies?.join(", ") || "",
+          name: u.name || "",
+          email: u.email || "",
+          phone: u.phone || "",
+          height: u.height || "",
+          weight: u.weight || "",
+          bloodType: u.bloodType || "",
+          dateOfBirth: u.dateOfBirth ? String(u.dateOfBirth).split("T")[0] : "",
+          address: u.address || "",
+          emergencyContact: u.emergencyContact || "",
+          medicalConditions: u.medicalConditions?.join(", ") || "",
+          allergies: u.allergies?.join(", ") || "",
         });
-        const hasProfileData = data.user.height || data.user.weight || data.user.bloodType;
+        const hasProfileData = u.height || u.weight || u.bloodType;
         setIsEditing(!hasProfileData);
+      } else if (res.error) {
+        toast.error(res.error);
       }
-    } catch (error) {
-      console.error("Failed to fetch profile:", error);
+    } catch {
+      toast.error("Failed to load profile");
     } finally {
       setLoading(false);
     }
@@ -83,7 +84,7 @@ export default function ProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!profileData.name || !profileData.email) {
       toast.error("Name and email are required");
       return;
@@ -91,12 +92,8 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      const response = await fetch("/api/profile", {
+      const res = await apiFetch("/api/profile", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           name: profileData.name,
           phone: profileData.phone,
@@ -106,25 +103,23 @@ export default function ProfilePage() {
           dateOfBirth: profileData.dateOfBirth || undefined,
           address: profileData.address || undefined,
           emergencyContact: profileData.emergencyContact || undefined,
-          medicalConditions: profileData.medicalConditions 
-            ? profileData.medicalConditions.split(",").map(c => c.trim()).filter(c => c)
+          medicalConditions: profileData.medicalConditions
+            ? profileData.medicalConditions.split(",").map((c) => c.trim()).filter(Boolean)
             : [],
           allergies: profileData.allergies
-            ? profileData.allergies.split(",").map(a => a.trim()).filter(a => a)
+            ? profileData.allergies.split(",").map((a) => a.trim()).filter(Boolean)
             : [],
         }),
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success("Profile updated successfully!");
         setIsEditing(false);
       } else {
-        toast.error(data.error || "Failed to update profile");
+        toast.error(res.error || "Failed to update profile");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to update profile");
-      console.error(error);
     } finally {
       setSaving(false);
     }

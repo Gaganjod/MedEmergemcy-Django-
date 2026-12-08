@@ -23,8 +23,11 @@ import {
   Plus,
   Loader2,
   CalendarClock,
+  BedDouble,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
+import { toast } from "sonner";
 
 const quickActions = [
   { icon: AlertTriangle, label: "Emergency", href: "/emergency", color: "from-red-500 to-orange-500", urgent: true },
@@ -39,6 +42,7 @@ export default function DashboardPage() {
   const [reminders, setReminders] = useState([]);
   const [records, setRecords] = useState([]);
   const [appointments, setAppointments] = useState([]);
+  const [activeEmergency, setActiveEmergency] = useState(null);
   const [healthMetric, setHealthMetric] = useState(null);
   const [hospitals, setHospitals] = useState([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
@@ -66,6 +70,7 @@ export default function DashboardPage() {
       fetchRecords();
       fetchAppointments();
       fetchHealthMetric();
+      fetchActiveEmergency();
     } else {
       setLoadingReminders(false);
       setLoadingRecords(false);
@@ -75,12 +80,36 @@ export default function DashboardPage() {
     fetchNearbyHospitals();
   }, [token]);
 
+  const fetchActiveEmergency = async () => {
+    const res = await apiFetch("/api/emergency?patientId=me");
+    if (res.ok) {
+      const found = (res.data.emergencies || []).find(
+        (e) => !["completed", "cancelled"].includes(e.status)
+      );
+      if (found) setActiveEmergency(found);
+    }
+  };
+
+  const fetchRegionalFallback = async () => {
+    try {
+      const response = await fetch("/api/hospitals");
+      const data = await response.json();
+      if (data.hospitals?.length) {
+        setHospitals(data.hospitals);
+        setLocationError(null);
+      }
+    } catch {
+      // keep existing error state if directory also unreachable
+    } finally {
+      setLoadingHospitals(false);
+    }
+  };
+
   const fetchNearbyHospitals = async () => {
     setLoadingHospitals(true);
     setLocationError(null);
     if (!navigator.geolocation) {
-      setLocationError("Geolocation is not supported by your browser");
-      setLoadingHospitals(false);
+      await fetchRegionalFallback();
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -97,32 +126,23 @@ export default function DashboardPage() {
           });
           const data = await response.json();
           if (data.success) setHospitals(data.hospitals || []);
-        } catch (e) {
-          setLocationError("Failed to fetch hospitals");
+        } catch {
+          await fetchRegionalFallback();
         } finally {
           setLoadingHospitals(false);
         }
       },
-      (error) => {
-        const msgs = {
-          1: "Location access denied. Please enable location permissions.",
-          2: "Location unavailable. Please try again.",
-          3: "Location request timed out. Please try again.",
-        };
-        setLocationError(msgs[error.code] || "Unable to get your location.");
-        setLoadingHospitals(false);
+      async () => {
+        await fetchRegionalFallback();
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
     );
   };
 
   const fetchHealthMetric = async () => {
     try {
-      const response = await fetch("/api/health-metrics", { headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
-      if (data.success && data.metric) setHealthMetric(data.metric);
-    } catch (e) {
-      console.error("Failed to fetch health metrics:", e);
+      const res = await apiFetch("/api/health-metrics");
+      if (res.ok && res.data.metric) setHealthMetric(res.data.metric);
     } finally {
       setLoadingHealthMetric(false);
     }
@@ -130,11 +150,8 @@ export default function DashboardPage() {
 
   const fetchReminders = async () => {
     try {
-      const response = await fetch("/api/reminders", { headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
-      if (data.success) setReminders(data.reminders);
-    } catch (e) {
-      console.error("Failed to fetch reminders:", e);
+      const res = await apiFetch("/api/reminders");
+      if (res.ok && res.data.reminders) setReminders(res.data.reminders);
     } finally {
       setLoadingReminders(false);
     }
@@ -142,11 +159,8 @@ export default function DashboardPage() {
 
   const fetchRecords = async () => {
     try {
-      const response = await fetch("/api/medical-records", { headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
-      if (data.success) setRecords(data.records);
-    } catch (e) {
-      console.error("Failed to fetch records:", e);
+      const res = await apiFetch("/api/medical-records");
+      if (res.ok && res.data.records) setRecords(res.data.records);
     } finally {
       setLoadingRecords(false);
     }
@@ -154,27 +168,23 @@ export default function DashboardPage() {
 
   const fetchAppointments = async () => {
     try {
-      const response = await fetch("/api/appointments", { headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
-      if (data.success) setAppointments(data.appointments);
-    } catch (e) {
-      console.error("Failed to fetch appointments:", e);
+      const res = await apiFetch("/api/appointments");
+      if (res.ok && res.data.appointments) setAppointments(res.data.appointments);
     } finally {
       setLoadingAppointments(false);
     }
   };
 
   const handleToggleTaken = async (id, taken) => {
-    try {
-      const response = await fetch("/api/reminders", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ id, taken: !taken }),
-      });
-      const data = await response.json();
-      if (data.success) setReminders(reminders.map((r) => (r._id === id ? { ...r, taken: !taken } : r)));
-    } catch (e) {
-      console.error("Failed to update reminder:", e);
+    const res = await apiFetch("/api/reminders", {
+      method: "PUT",
+      body: JSON.stringify({ id, taken: !taken }),
+    });
+    if (res.ok && res.data.success) {
+      setReminders(reminders.map((r) => (r._id === id ? { ...r, taken: !taken } : r)));
+      toast.success(!taken ? "Marked as taken" : "Marked pending");
+    } else if (res.error) {
+      toast.error(res.error);
     }
   };
 
@@ -182,9 +192,8 @@ export default function DashboardPage() {
     e.preventDefault();
     setSubmittingHealth(true);
     try {
-      const response = await fetch("/api/health-metrics", {
+      const res = await apiFetch("/api/health-metrics", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           heartRate: healthFormData.heartRate ? Number(healthFormData.heartRate) : undefined,
           bloodPressureSystolic: healthFormData.bloodPressureSystolic ? Number(healthFormData.bloodPressureSystolic) : undefined,
@@ -192,20 +201,24 @@ export default function DashboardPage() {
           bloodSugar: healthFormData.bloodSugar ? Number(healthFormData.bloodSugar) : undefined,
         }),
       });
-      const data = await response.json();
-      if (data.success) {
-        setHealthMetric(data.metric);
+      if (res.ok && res.data.success) {
+        setHealthMetric(res.data.metric);
         setShowHealthForm(false);
         setHealthFormData({ heartRate: "", bloodPressureSystolic: "", bloodPressureDiastolic: "", bloodSugar: "" });
+        toast.success("Vitals updated");
+      } else {
+        toast.error(res.error || "Could not save health metrics");
       }
-    } catch (e) {
-      console.error("Failed to save health metrics:", e);
+    } catch {
+      toast.error("Failed to save health metrics");
     } finally {
       setSubmittingHealth(false);
     }
   };
 
-  const upcomingAppointment = appointments.find((a) => a.status === "scheduled");
+  const upcomingAppointment =
+    appointments.find((a) => a.status === "scheduled") ||
+    appointments.find((a) => a.status === "pending");
 
   const healthMetrics = healthMetric
     ? [
@@ -226,13 +239,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Global loader */}
-      {isLoading && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/30 z-50">
-          <Loader2 className="w-12 h-12 animate-spin text-red-500" />
-        </div>
-      )}
-
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/10 rounded-full blur-3xl" />
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -247,6 +253,37 @@ export default function DashboardPage() {
           </Link>
         </div>
       </motion.div>
+
+      {activeEmergency && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="glass-card p-5 border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div>
+            <p className="text-xs font-semibold uppercase text-amber-300">
+              Live Ambulance / Emergency Request #{activeEmergency.id}
+            </p>
+            <p className="font-semibold capitalize mt-0.5">
+              Status: {activeEmergency.status.replaceAll("_", " ")} •{" "}
+              {activeEmergency.assignedAmbulanceId
+                ? `Ambulance ${activeEmergency.assignedAmbulanceId} dispatched`
+                : "Awaiting medical staff approval"}
+            </p>
+            {activeEmergency.assignedHospitalId?.name && (
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Hospital: {activeEmergency.assignedHospitalId.name}
+                {activeEmergency.estimatedArrival ? ` • ETA ${activeEmergency.estimatedArrival} min` : ""}
+              </p>
+            )}
+          </div>
+          <Link href="/emergency">
+            <Button size="sm" className="rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold">
+              View Live Tracker
+            </Button>
+          </Link>
+        </motion.div>
+      )}
 
       {/* Quick actions */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -305,6 +342,17 @@ export default function DashboardPage() {
                       )}
                       {hospital.totalRatings > 0 && (
                         <span className="text-xs text-muted-foreground">({hospital.totalRatings} reviews)</span>
+                      )}
+                      {typeof hospital.totalBeds === "number" && (
+                        <span className="flex items-center gap-1 text-xs text-blue-300">
+                          <BedDouble className="w-3.5 h-3.5" />
+                          {hospital.availableBeds ?? 0} / {hospital.totalBeds} beds
+                        </span>
+                      )}
+                      {typeof hospital.startingBedPriceInr === "number" && (
+                        <span className="text-xs text-emerald-300 font-medium">
+                          From &#8377;{hospital.startingBedPriceInr.toLocaleString("en-IN")}/day
+                        </span>
                       )}
                     </div>
                   </div>
@@ -385,12 +433,23 @@ export default function DashboardPage() {
               <div className="flex items-center justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-red-400" /></div>
             ) : upcomingAppointment ? (
               <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center"><Calendar className="w-6 h-6 text-white" /></div>
-                  <div>
-                    <p className="font-medium">{upcomingAppointment.doctorName}</p>
-                    <p className="text-sm text-muted-foreground">{upcomingAppointment.specialization}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center"><Calendar className="w-6 h-6 text-white" /></div>
+                    <div>
+                      <p className="font-medium">{upcomingAppointment.doctorName}</p>
+                      <p className="text-sm text-muted-foreground">{upcomingAppointment.specialization}</p>
+                    </div>
                   </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
+                      upcomingAppointment.status === "pending"
+                        ? "bg-amber-500/20 text-amber-300"
+                        : "bg-emerald-500/20 text-emerald-400"
+                    }`}
+                  >
+                    {upcomingAppointment.status === "pending" ? "Pending Approval" : "Approved"}
+                  </span>
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm"><Calendar className="w-4 h-4 text-blue-400" />{new Date(upcomingAppointment.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</div>

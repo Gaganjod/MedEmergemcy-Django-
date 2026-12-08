@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 
 export default function SettingsPage() {
   const { token } = useAuthStore();
@@ -44,20 +45,15 @@ export default function SettingsPage() {
 
     setSaving(true);
     try {
-      const response = await fetch("/api/auth/change-password", {
+      const res = await apiFetch("/api/auth/change-password", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           currentPassword: passwordData.currentPassword,
           newPassword: passwordData.newPassword,
         }),
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success("Password changed successfully!");
         setPasswordData({
           currentPassword: "",
@@ -65,11 +61,10 @@ export default function SettingsPage() {
           confirmPassword: "",
         });
       } else {
-        toast.error(data.error || "Failed to change password");
+        toast.error(res.error || "Failed to change password");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to change password");
-      console.error(error);
     } finally {
       setSaving(false);
     }

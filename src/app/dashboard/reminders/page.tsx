@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 
 interface Reminder {
   _id: string;
@@ -53,15 +54,14 @@ export default function RemindersPage() {
 
   const fetchReminders = async () => {
     try {
-      const response = await fetch("/api/reminders", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (data.success) {
-        setReminders(data.reminders);
+      const res = await apiFetch<{ success?: boolean; reminders?: Reminder[] }>("/api/reminders");
+      if (res.ok && res.data.success && res.data.reminders) {
+        setReminders(res.data.reminders);
+      } else if (res.error) {
+        toast.error(res.error);
       }
-    } catch (error) {
-      console.error("Failed to fetch reminders:", error);
+    } catch {
+      toast.error("Failed to fetch reminders");
     } finally {
       setLoading(false);
     }
@@ -84,22 +84,17 @@ export default function RemindersPage() {
       const method = editingId ? "PUT" : "POST";
       const body = editingId ? { ...formData, id: editingId } : formData;
 
-      const response = await fetch("/api/reminders", {
+      const res = await apiFetch("/api/reminders", {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(body),
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success(editingId ? "Reminder updated!" : "Reminder added!");
         fetchReminders();
         resetForm();
       } else {
-        toast.error(data.error || "Failed to save reminder");
+        toast.error(res.error || "Failed to save reminder");
       }
     } catch {
       toast.error("Failed to save reminder");
@@ -110,14 +105,14 @@ export default function RemindersPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const response = await fetch(`/api/reminders?id=${id}`, {
+      const res = await apiFetch(`/api/reminders?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success("Reminder deleted!");
         setReminders(reminders.filter((r) => r._id !== id));
+      } else {
+        toast.error(res.error || "Failed to delete reminder");
       }
     } catch {
       toast.error("Failed to delete reminder");
@@ -126,20 +121,17 @@ export default function RemindersPage() {
 
   const handleToggleTaken = async (id: string, taken: boolean) => {
     try {
-      const response = await fetch("/api/reminders", {
+      const res = await apiFetch("/api/reminders", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ id, taken: !taken }),
       });
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         setReminders(
           reminders.map((r) => (r._id === id ? { ...r, taken: !taken } : r))
         );
         toast.success(!taken ? "Marked as taken!" : "Marked as pending");
+      } else {
+        toast.error(res.error || "Failed to update reminder");
       }
     } catch {
       toast.error("Failed to update reminder");

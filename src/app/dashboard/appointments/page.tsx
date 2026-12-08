@@ -19,7 +19,9 @@ import {
   XCircle,
   CalendarClock,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 
 interface Appointment {
   _id: string;
@@ -30,7 +32,9 @@ interface Appointment {
   time: string;
   type: string;
   notes: string;
-  status: "scheduled" | "completed" | "cancelled";
+  status: "pending" | "scheduled" | "completed" | "cancelled";
+  approvedBy?: string | null;
+  staffNotes?: string;
 }
 
 const specializations = [
@@ -73,15 +77,14 @@ export default function AppointmentsPage() {
 
   const fetchAppointments = async () => {
     try {
-      const response = await fetch("/api/appointments", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (data.success) {
-        setAppointments(data.appointments);
+      const res = await apiFetch<{ success?: boolean; appointments?: Appointment[] }>("/api/appointments");
+      if (res.ok && res.data.success && res.data.appointments) {
+        setAppointments(res.data.appointments);
+      } else if (res.error) {
+        toast.error(res.error);
       }
-    } catch (error) {
-      console.error("Failed to fetch appointments:", error);
+    } catch {
+      toast.error("Unable to load appointments");
     } finally {
       setLoading(false);
     }
@@ -89,6 +92,10 @@ export default function AppointmentsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token) {
+      toast.error("Please sign in to book an appointment");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -96,26 +103,25 @@ export default function AppointmentsPage() {
       const method = editingId ? "PUT" : "POST";
       const body = editingId ? { id: editingId, ...formData } : formData;
 
-      const response = await fetch(url, {
+      const res = await apiFetch<{ success?: boolean; appointment?: Appointment }>(url, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(body),
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success && res.data.appointment) {
         if (editingId) {
-          setAppointments(appointments.map((a) => (a._id === editingId ? data.appointment : a)));
+          setAppointments(appointments.map((a) => (a._id === editingId ? res.data.appointment! : a)));
+          toast.success("Appointment updated");
         } else {
-          setAppointments([...appointments, data.appointment]);
+          setAppointments([...appointments, res.data.appointment]);
+          toast.success("Appointment requested! Waiting for medical staff approval.");
         }
         resetForm();
+      } else {
+        toast.error(res.error || "Could not save appointment");
       }
-    } catch (error) {
-      console.error("Failed to save appointment:", error);
+    } catch {
+      toast.error("Unable to reach appointment server. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -139,35 +145,34 @@ export default function AppointmentsPage() {
     if (!confirm("Are you sure you want to delete this appointment?")) return;
 
     try {
-      const response = await fetch(`/api/appointments?id=${id}`, {
+      const res = await apiFetch(`/api/appointments?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         setAppointments(appointments.filter((a) => a._id !== id));
+        toast.success("Appointment deleted");
+      } else {
+        toast.error(res.error || "Could not delete appointment");
       }
-    } catch (error) {
-      console.error("Failed to delete appointment:", error);
+    } catch {
+      toast.error("Failed to delete appointment");
     }
   };
 
   const handleStatusChange = async (id: string, status: "scheduled" | "completed" | "cancelled") => {
     try {
-      const response = await fetch("/api/appointments", {
+      const res = await apiFetch("/api/appointments", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ id, status }),
       });
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         setAppointments(appointments.map((a) => (a._id === id ? { ...a, status } : a)));
+        toast.success(`Appointment marked ${status}`);
+      } else {
+        toast.error(res.error || "Could not update appointment");
       }
-    } catch (error) {
-      console.error("Failed to update status:", error);
+    } catch {
+      toast.error("Failed to update status");
     }
   };
 
@@ -185,19 +190,40 @@ export default function AppointmentsPage() {
     setShowForm(false);
   };
 
-  const scheduledAppointments = appointments.filter((a) => a.status === "scheduled");
-  const pastAppointments = appointments.filter((a) => a.status !== "scheduled");
+  const upcomingAppointments = appointments.filter(
+    (a) => a.status === "pending" || a.status === "scheduled"
+  );
+  const pastAppointments = appointments.filter(
+    (a) => a.status !== "pending" && a.status !== "scheduled"
+  );
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case "pending":
+        return "bg-amber-500/20 text-amber-300 border border-amber-500/30";
       case "scheduled":
-        return "bg-blue-500/20 text-blue-400";
+        return "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
       case "completed":
-        return "bg-green-500/20 text-green-400";
+        return "bg-blue-500/20 text-blue-400";
       case "cancelled":
         return "bg-red-500/20 text-red-400";
       default:
-        return "bg-white/10 text-white";
+        return "bg-white/10 text-foreground";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "pending":
+        return "Pending Staff Approval";
+      case "scheduled":
+        return "Approved";
+      case "completed":
+        return "Completed";
+      case "cancelled":
+        return "Declined / Cancelled";
+      default:
+        return status;
     }
   };
 
@@ -376,11 +402,11 @@ export default function AppointmentsPage() {
         </motion.div>
       ) : (
         <>
-          {scheduledAppointments.length > 0 && (
+          {upcomingAppointments.length > 0 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Upcoming Appointments</h2>
+              <h2 className="text-lg font-semibold">Upcoming &amp; Pending Appointments</h2>
               <div className="grid gap-4">
-                {scheduledAppointments.map((appointment, i) => (
+                {upcomingAppointments.map((appointment, i) => (
                   <motion.div
                     key={appointment._id}
                     initial={{ opacity: 0, y: 20 }}
@@ -399,8 +425,8 @@ export default function AppointmentsPage() {
                             <p className="text-sm text-muted-foreground">{appointment.specialization}</p>
                             <p className="text-sm text-muted-foreground">{appointment.hospital}</p>
                           </div>
-                          <span className={`px-3 py-1 rounded-full text-xs ${getStatusColor(appointment.status)}`}>
-                            {appointment.status}
+                          <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(appointment.status)}`}>
+                            {getStatusLabel(appointment.status)}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-4 mt-3">
@@ -426,17 +452,14 @@ export default function AppointmentsPage() {
                             {appointment.notes}
                           </p>
                         )}
+                        {(appointment.approvedBy || appointment.staffNotes) && (
+                          <p className="text-xs text-emerald-400 mt-1.5">
+                            {appointment.approvedBy ? `Reviewed by ${appointment.approvedBy}` : "Staff note"}
+                            {appointment.staffNotes ? ` • ${appointment.staffNotes}` : ""}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleStatusChange(appointment._id, "completed")}
-                          className="rounded-lg text-green-400 hover:text-green-300"
-                          title="Mark as completed"
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -451,6 +474,7 @@ export default function AppointmentsPage() {
                           variant="outline"
                           onClick={() => handleEdit(appointment)}
                           className="rounded-lg"
+                          title="Edit appointment"
                         >
                           <Edit2 className="w-4 h-4" />
                         </Button>
@@ -459,6 +483,7 @@ export default function AppointmentsPage() {
                           variant="outline"
                           onClick={() => handleDelete(appointment._id)}
                           className="rounded-lg text-red-400 hover:text-red-300"
+                          title="Delete appointment"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -493,7 +518,7 @@ export default function AppointmentsPage() {
                             <p className="text-sm text-muted-foreground">{appointment.specialization}</p>
                           </div>
                           <span className={`px-3 py-1 rounded-full text-xs ${getStatusColor(appointment.status)}`}>
-                            {appointment.status}
+                            {getStatusLabel(appointment.status)}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-4 mt-2">

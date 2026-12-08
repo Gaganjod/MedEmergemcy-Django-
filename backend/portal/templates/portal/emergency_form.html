@@ -1,0 +1,55 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Report Emergency | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="grid" style="grid-template-columns: 1.2fr 1fr;">
+  <div class="card">
+    <span class="pill pill-red">CSRF Protected Django Form &bull; POST-Redirect-GET</span>
+    <h1 style="margin:0.5rem 0 0.35rem;">Report Medical Emergency</h1>
+    <p class="muted" style="margin-top:0;">
+      Validates input using Django <code>forms.Form</code> / <code>clean_*</code> validators and dispatches the nearest hospital.
+    </p>
+
+    <form method="post" action="{% url 'django-emergency' %}">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}
+            <div class="muted" style="font-size:0.8rem;">{{ field.help_text }}</div>
+          {% endif %}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+
+      <button class="btn" type="submit">Dispatch Emergency SOS</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Recent Dispatches</h2>
+    {% if recent_emergencies %}
+      {% for item in recent_emergencies %}
+        <div style="padding:0.75rem 0; border-bottom:1px solid var(--border);">
+          <div>
+            <strong><a href="{% url 'django-emergency-success' item.id %}">#{{ item.id }} {{ item.emergency_type|title }}</a></strong>
+            <span class="pill" style="float:right;">{{ item.status }}</span>
+          </div>
+          <div class="muted">
+            {{ item.patient_name }} &bull;
+            {% if item.assigned_hospital %}{{ item.assigned_hospital.name }}{% else %}Unassigned{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No dispatches recorded yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

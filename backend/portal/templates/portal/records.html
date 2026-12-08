@@ -1,0 +1,74 @@
+{% extends "portal/base.html" %}
+
+{% block title %}My Medical Records | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill pill-green">Protected by @login_required</span>
+  <h1 style="margin:0.5rem 0 0.25rem;">Personal Medical Records</h1>
+  <p class="muted" style="margin:0;">
+    Signed in as <strong>{{ user.name|default:user.email }}</strong> ({{ user.email }})
+    &bull; Django Groups:
+    {% if user_groups %}
+      <strong>{{ user_groups|join:", " }}</strong>
+    {% else %}
+      <span class="muted">None assigned</span>
+    {% endif %}
+  </p>
+</div>
+
+<div class="grid" style="grid-template-columns: 1fr 1.25fr;">
+  <div class="card">
+    <h2 style="margin-top:0;">Add Medical Record (ModelForm)</h2>
+    <form method="post" action="{% url 'django-records' %}">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+
+      <button class="btn" type="submit">Save Record</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Saved Records ({{ records|length }})</h2>
+    {% if records %}
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Doctor / Hospital</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in records %}
+            <tr>
+              <td>
+                <strong>{{ rec.title }}</strong>
+                {% if rec.notes %}
+                  <div class="muted">{{ rec.notes }}</div>
+                {% endif %}
+              </td>
+              <td><span class="pill">{{ rec.type }}</span></td>
+              <td>{{ rec.date }}</td>
+              <td>{{ rec.doctor|default:"—" }} / {{ rec.hospital|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No medical records yet. Add one using the ModelForm on the left.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

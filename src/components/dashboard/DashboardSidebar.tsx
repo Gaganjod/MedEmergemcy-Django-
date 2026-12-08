@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -16,16 +17,22 @@ import {
   LogOut,
   User,
   Brain,
+  Stethoscope,
+  ClipboardList,
+  Activity,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-  { icon: AlertTriangle, label: "Emergency", href: "/emergency" },
-  { icon: Building2, label: "Hospitals", href: "/dashboard/hospitals" },
+  { icon: AlertTriangle, label: "Emergency SOS", href: "/emergency" },
+  { icon: Building2, label: "Hospitals & Beds", href: "/dashboard/hospitals" },
+  { icon: Stethoscope, label: "Specialists", href: "/dashboard/specialists" },
   { icon: Calendar, label: "Appointments", href: "/dashboard/appointments" },
   { icon: FileText, label: "Medical Records", href: "/dashboard/records" },
+  { icon: ClipboardList, label: "Prescriptions", href: "/dashboard/prescriptions" },
+  { icon: Pill, label: "Medicines", href: "/dashboard/medicines" },
   { icon: Droplets, label: "Blood Bank", href: "/dashboard/blood-bank" },
   { icon: Pill, label: "Medicine Reminders", href: "/dashboard/reminders" },
   { icon: Brain, label: "Symptom Checker", href: "/dashboard/symptoms" },
@@ -40,10 +47,28 @@ export function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
 
-  const handleLogout = () => {
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isStaff = Boolean(
+    mounted &&
+      user &&
+      user.activePortal !== "patient" &&
+      ["doctor", "hospital", "admin"].includes(user.role)
+  );
+  const visibleMenuItems = menuItems;
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore network errors during client logout
+    }
     logout();
-    router.push("/");
+    router.push("/login");
   };
 
   return (
@@ -53,15 +78,20 @@ export function DashboardSidebar() {
           <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-red-700 rounded-xl flex items-center justify-center">
             <Heart className="w-5 h-5 text-white" fill="currentColor" />
           </div>
-          <span className="text-lg font-bold">
-            Med<span className="text-red-500">Emergency</span>
-          </span>
+          <div>
+            <span className="text-lg font-bold block leading-tight">
+              Med<span className="text-red-500">Emergency</span>
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-red-400 font-semibold">
+              Patient Portal
+            </span>
+          </div>
         </Link>
       </div>
 
       <nav className="flex-1 px-3 overflow-y-auto scrollbar-hide">
         <div className="space-y-1">
-          {menuItems.map((item) => {
+          {visibleMenuItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link key={item.href} href={item.href}>
@@ -91,6 +121,14 @@ export function DashboardSidebar() {
       </nav>
 
       <div className="p-3 border-t border-sidebar-border">
+        {isStaff && (
+          <Link href="/staff" className="block mb-2">
+            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/20 transition-colors">
+              <Activity className="w-4 h-4" />
+              Open Medical Staff Portal
+            </div>
+          </Link>
+        )}
         <div className="space-y-1 mb-3">
           {bottomItems.map((item) => {
             const isActive = pathname === item.href;

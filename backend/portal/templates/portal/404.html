@@ -1,0 +1,17 @@
+{% extends "portal/base.html" %}
+
+{% block title %}404 Page Not Found | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:600px; margin:2rem auto; text-align:center;">
+  <span class="pill pill-red">HTTP 404 &bull; Custom Error Handler</span>
+  <h1 style="font-size:2.4rem; margin:0.6rem 0 0.4rem;">Page Not Found</h1>
+  <p class="muted">
+    The requested Medicare+ route{% if request_path %} (<code>{{ request_path }}</code>){% endif %} could not be found.
+  </p>
+  <div style="margin-top:1.25rem;">
+    <a class="btn" href="{% url 'django-home' %}">Return to Django Portal Home</a>
+    <a class="btn btn-secondary" href="{% url 'django-hospitals' %}">Browse Hospitals</a>
+  </div>
+</div>
+{% endblock %}

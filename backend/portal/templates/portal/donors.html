@@ -1,0 +1,74 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Blood Donors | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill">Regex URL Mapping &amp; HTTP Cookies</span>
+  <h1 style="margin:0.5rem 0 0.35rem;">Volunteer Blood Donor Registry</h1>
+  <p class="muted" style="margin-top:0;">
+    Clicking a blood group routes via Django regex <code>re_path</code> and stores your preference in cookie
+    <code>preferred_blood_type</code>.
+    {% if saved_cookie %}
+      Saved cookie preference: <strong>{{ saved_cookie }}</strong>.
+    {% endif %}
+  </p>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.9rem;">
+    <a class="btn {% if not selected_type %}{% else %}btn-secondary{% endif %}" href="{% url 'django-donors' %}">All Groups</a>
+    {% for bg in blood_groups %}
+      <a
+        class="btn {% if selected_type == bg %}{% else %}btn-secondary{% endif %}"
+        href="{% url 'django-donors-by-type' bg %}"
+      >
+        {{ bg }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">
+    {% if selected_type %}
+      Donors matching Blood Group "{{ selected_type }}"
+    {% else %}
+      All Registered Volunteer Donors
+    {% endif %}
+  </h2>
+
+  {% if donors %}
+    <table>
+      <thead>
+        <tr>
+          <th>Donor Name</th>
+          <th>Blood Group</th>
+          <th>Phone</th>
+          <th>City</th>
+          <th>Total Donations</th>
+          <th>Availability</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for donor in donors %}
+          <tr>
+            <td><strong>{{ donor.name }}</strong></td>
+            <td><span class="pill pill-red">{{ donor.blood_type }}</span></td>
+            <td>{{ donor.phone }}</td>
+            <td>{{ donor.city }}</td>
+            <td>{{ donor.total_donations }}</td>
+            <td>
+              {% if donor.is_available %}
+                <span class="pill pill-green">Available</span>
+              {% else %}
+                <span class="pill">Unavailable</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No donors found for the selected blood group.</p>
+  {% endif %}
+</div>
+{% endblock %}

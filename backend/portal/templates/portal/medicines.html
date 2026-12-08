@@ -1,0 +1,54 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Medicine Search | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill pill-green">Pharmacy Inventory &amp; Search</span>
+  <h1 style="margin:0.5rem 0 0.35rem;">Medicine Search &amp; Availability</h1>
+  <form method="get" action="{% url 'django-medicines' %}" style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.75rem;">
+    <input
+      type="text"
+      name="q"
+      value="{{ query }}"
+      placeholder="Search medicine name, salt/generic, or symptom..."
+      style="flex:1; min-width:220px; padding:0.6rem 0.8rem; border-radius:8px; border:1px solid var(--border); background:#0d0d14; color:var(--text);"
+    />
+    <select name="category" style="padding:0.6rem 0.8rem; border-radius:8px; border:1px solid var(--border); background:#0d0d14; color:var(--text);">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">Search Medicines</button>
+    {% if query or selected_category %}
+      <a class="btn btn-secondary" href="{% url 'django-medicines' %}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="grid">
+  {% for med in medicines %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+        <h2 style="margin:0; font-size:1.05rem;">{{ med.name }}</h2>
+        {% if med.stock_qty > 0 %}
+          <span class="pill pill-green">{{ med.stock_qty }} in stock</span>
+        {% else %}
+          <span class="pill pill-red">Out of stock</span>
+        {% endif %}
+      </div>
+      <div class="muted" style="margin:0.35rem 0;">{{ med.generic_name }} &bull; {{ med.dosage }}</div>
+      <p style="font-size:0.88rem; margin:0.45rem 0;">{{ med.description }}</p>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem;">
+        <strong>&#8377;{{ med.price_inr|floatformat:0 }}</strong>
+        <span class="pill">{% if med.requires_prescription %}Rx Required{% else %}OTC{% endif %}</span>
+      </div>
+    </div>
+  {% empty %}
+    <div class="card">
+      <p class="muted" style="margin:0;">No medicines matched your search.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

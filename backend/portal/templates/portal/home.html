@@ -1,0 +1,86 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Medicare+ | Django Portal Overview{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem;">
+    <div>
+      <span class="pill pill-red">Django MVT &bull; Live Database</span>
+      <h1 style="margin:0.5rem 0 0.35rem;">Medical Emergency Portal (Django Templates)</h1>
+      <p class="muted" style="margin:0;">
+        Server-rendered Django views sharing the exact same SQLite database, ORM models, Admin, and Auth as the REST API.
+      </p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn" href="{% url 'django-emergency' %}">Report Emergency (CSRF Form)</a>
+      <a class="btn btn-secondary" href="{% url 'django-hospitals' %}">Browse Hospitals</a>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="muted">Registered Hospitals</div>
+    <div class="stat-num">{{ hospital_count }}</div>
+    <a href="{% url 'django-hospitals' %}">View hospital directory &rarr;</a>
+  </div>
+  <div class="card">
+    <div class="muted">Available Ambulances</div>
+    <div class="stat-num">{{ available_ambulances }}</div>
+    <span class="pill pill-green">Real-time Fleet Status</span>
+  </div>
+  <div class="card">
+    <div class="muted">Active Blood Donors</div>
+    <div class="stat-num">{{ donor_count }}</div>
+    <a href="{% url 'django-donors' %}">Filter by blood group &rarr;</a>
+  </div>
+  <div class="card">
+    <div class="muted">Session &amp; Cookie State</div>
+    <div class="stat-num">{{ visit_count }}</div>
+    <div class="muted">
+      Session visits: <strong>{{ visit_count }}</strong><br />
+      Cookie blood preference: <strong>{{ preferred_blood|default:"Not set" }}</strong>
+      {% if last_emergency_id %}
+        <br />Last emergency ID: <a href="{% url 'django-emergency-success' last_emergency_id %}">#{{ last_emergency_id }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Recent Emergency Incidents</h2>
+  {% if recent_emergencies %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Type</th>
+          <th>Patient</th>
+          <th>Assigned Hospital</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_emergencies %}
+          <tr>
+            <td><a href="{% url 'django-emergency-success' item.id %}">#{{ item.id }}</a></td>
+            <td>{{ item.emergency_type|title }}</td>
+            <td>{{ item.patient_name }}</td>
+            <td>
+              {% if item.assigned_hospital %}
+                <a href="{% url 'django-hospital-detail' item.assigned_hospital.id %}">{{ item.assigned_hospital.name }}</a>
+              {% else %}
+                <span class="muted">Pending Assignment</span>
+              {% endif %}
+            </td>
+            <td><span class="pill">{{ item.status|upper }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No emergencies logged yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

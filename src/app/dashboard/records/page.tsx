@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store";
+import { apiFetch } from "@/lib/api";
 
 interface MedicalRecord {
   _id: string;
@@ -67,15 +68,14 @@ export default function RecordsPage() {
 
   const fetchRecords = async () => {
     try {
-      const response = await fetch("/api/medical-records", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (data.success) {
-        setRecords(data.records);
+      const res = await apiFetch<{ success?: boolean; records?: MedicalRecord[] }>("/api/medical-records");
+      if (res.ok && res.data.success && res.data.records) {
+        setRecords(res.data.records);
+      } else if (res.error) {
+        toast.error(res.error);
       }
-    } catch (error) {
-      console.error("Failed to fetch records:", error);
+    } catch {
+      toast.error("Failed to fetch records");
     } finally {
       setLoading(false);
     }
@@ -98,22 +98,17 @@ export default function RecordsPage() {
       const method = editingId ? "PUT" : "POST";
       const body = editingId ? { ...formData, id: editingId } : formData;
 
-      const response = await fetch("/api/medical-records", {
+      const res = await apiFetch("/api/medical-records", {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(body),
       });
 
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success(editingId ? "Record updated!" : "Record added!");
         fetchRecords();
         resetForm();
       } else {
-        toast.error(data.error || "Failed to save record");
+        toast.error(res.error || "Failed to save record");
       }
     } catch {
       toast.error("Failed to save record");
@@ -124,14 +119,14 @@ export default function RecordsPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const response = await fetch(`/api/medical-records?id=${id}`, {
+      const res = await apiFetch(`/api/medical-records?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await response.json();
-      if (data.success) {
+      if (res.ok && res.data.success) {
         toast.success("Record deleted!");
         setRecords(records.filter((r) => r._id !== id));
+      } else {
+        toast.error(res.error || "Failed to delete record");
       }
     } catch {
       toast.error("Failed to delete record");

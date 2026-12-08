@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Medicare+ | Django MVT Portal{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface-2: #191924;
+      --border: #272738;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --red: #dc2626;
+      --red-hover: #b91c1c;
+      --green: #16a34a;
+      --amber: #d97706;
+      --blue: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: #fca5a5; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header.nav {
+      background: rgba(18, 18, 26, 0.95);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #ffffff;
+    }
+    .brand-badge {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: 0.9rem;
+    }
+    .nav-links a {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .nav-links a:hover { color: #ffffff; text-decoration: none; }
+    main.container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 3rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+    }
+    .stat-num {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 0.2rem 0;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .btn {
+      display: inline-block;
+      background: var(--red);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--red-hover); text-decoration: none; }
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #222232; }
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill-red { background: rgba(220, 38, 38, 0.16); border-color: rgba(220, 38, 38, 0.45); color: #fca5a5; }
+    .pill-green { background: rgba(22, 163, 74, 0.16); border-color: rgba(22, 163, 74, 0.45); color: #86efac; }
+    .alert {
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.92rem;
+    }
+    .alert-success { border-color: rgba(22, 163, 74, 0.55); background: rgba(22, 163, 74, 0.14); color: #bbf7d0; }
+    .alert-error { border-color: rgba(220, 38, 38, 0.55); background: rgba(220, 38, 38, 0.14); color: #fecaca; }
+    .alert-info { border-color: rgba(37, 99, 235, 0.55); background: rgba(37, 99, 235, 0.14); color: #bfdbfe; }
+    .field { margin-bottom: 0.95rem; }
+    .field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+      color: #e5e7eb;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d0d14;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .field input[type="checkbox"] {
+      width: auto;
+      margin-right: 0.45rem;
+    }
+    .errorlist {
+      list-style: none;
+      padding: 0;
+      margin: 0.35rem 0 0;
+      color: #fca5a5;
+      font-size: 0.84rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 0.7rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    footer.site-footer {
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 1.25rem;
+      text-align: center;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="{% url 'django-home' %}">
+        <span class="brand-badge">SOS</span>
+        <span>Medicare+ Django MVT</span>
+      </a>
+      <nav class="nav-links">
+        <a href="{% url 'django-home' %}">Home</a>
+        <a href="{% url 'django-hospitals' %}">Hospitals</a>
+        <a href="{% url 'django-book-bed' %}">Book Bed</a>
+        <a href="{% url 'django-emergency' %}">SOS</a>
+        {% if user.is_authenticated and user.is_staff %}
+          <a href="{% url 'django-queue' %}">ER Queue</a>
+        {% endif %}
+        <a href="{% url 'django-specialists' %}">Specialists</a>
+        <a href="{% url 'django-medicines' %}">Medicines</a>
+        <a href="{% url 'django-prescriptions' %}">Prescriptions</a>
+        <a href="{% url 'django-donors' %}">Donors</a>
+        <a href="{% url 'django-records' %}">Records</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'django-logout' %}">Logout ({{ user.name|default:user.email }})</a>
+        {% else %}
+          <a href="{% url 'django-login' %}">Django Login</a>
+        {% endif %}
+        <a href="/admin/">Admin</a>
+        <a class="pill" href="http://127.0.0.1:3000/">React UI</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert {% if 'error' in message.tags %}alert-error{% elif 'success' in message.tags %}alert-success{% else %}alert-info{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    Medicare+ Medical Emergency Portal &bull; Python / Django Server-Rendered MVT Views &amp; DTL Templates
+  </footer>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Specialist Care & Queue | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <span class="pill pill-green">Specialist Directory &amp; Queue Status</span>
+  <h1 style="margin:0.5rem 0 0.3rem;">Specialist care, organized for speed</h1>
+  <p class="muted" style="margin-top:0;">Find the right care path quickly, then open the patient dashboard or browse medicines.</p>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.85rem;">
+    <a class="btn {% if not selected_specialty %}{% else %}btn-secondary{% endif %}" href="{% url 'django-specialists' %}">All Specialties</a>
+    {% for spec in specialties %}
+      <a class="btn {% if selected_specialty == spec %}{% else %}btn-secondary{% endif %}" href="{% url 'django-specialists' %}?specialty={{ spec|urlencode }}">{{ spec }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid">
+  {% for doc in doctors %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">{{ doc.name }}</h2>
+          <div class="muted">{{ doc.specialty }}</div>
+        </div>
+        <span class="pill pill-green">{{ doc.availability_status }}</span>
+      </div>
+      <p style="margin:0.6rem 0 0; font-size:0.88rem;">
+        <strong>Hospital:</strong> {% if doc.hospital %}{{ doc.hospital.name }}{% else %}Medicare+ Clinic{% endif %}<br />
+        <strong>Queue:</strong> {{ doc.queue_count }} patients &bull; <strong>Fee:</strong> &#8377;{{ doc.consultation_fee }}
+      </p>
+    </div>
+  {% empty %}
+    <div class="card"><p class="muted">No specialists found.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

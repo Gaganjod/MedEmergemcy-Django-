@@ -1,0 +1,92 @@
+{% extends "portal/base.html" %}
+
+{% block title %}{{ hospital.name }} | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+    <div>
+      <span class="pill">Hospital ID #{{ hospital.id }}</span>
+      <h1 style="margin:0.45rem 0 0.25rem;">{{ hospital.name }}</h1>
+      <p class="muted" style="margin:0;">{{ hospital.address }}</p>
+    </div>
+    {% if hospital.is_emergency_available %}
+      <span class="pill pill-green">24/7 Emergency Available</span>
+    {% else %}
+      <span class="pill pill-red">Emergency Unavailable</span>
+    {% endif %}
+  </div>
+
+  <hr style="border:none; border-top:1px solid var(--border); margin:1.25rem 0;" />
+
+  <div class="grid">
+    <div>
+      <div class="muted">Total Hospital Beds</div>
+      <div class="stat-num">{{ hospital.total_beds }}</div>
+    </div>
+    <div>
+      <div class="muted">Available Beds</div>
+      <div class="stat-num" style="color:#86efac;">{{ hospital.available_beds }}</div>
+    </div>
+    <div>
+      <div class="muted">Occupied Beds</div>
+      <div class="stat-num" style="color:#fca5a5;">{{ occupied_beds }} ({{ occupancy_percent }}%)</div>
+    </div>
+    <div>
+      <div class="muted">Emergency Contact &amp; Wait</div>
+      <div><strong>{{ hospital.phone }}</strong></div>
+      <div class="muted">Estimated Wait: {{ hospital.wait_time }} minutes</div>
+    </div>
+  </div>
+
+  <div style="margin-top:1.1rem;">
+    <div class="muted" style="margin-bottom:0.4rem;">Daily Bed Tariff (Est. Pay at Admission)</div>
+    <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+      <span class="pill">General: &#8377;{{ hospital.get_ward_rates.general }}/day</span>
+      <span class="pill">Oxygen: &#8377;{{ hospital.get_ward_rates.oxygen }}/day</span>
+      <span class="pill">ER Bed: &#8377;{{ hospital.get_ward_rates.emergency }}/day</span>
+      <span class="pill">ICU: &#8377;{{ hospital.get_ward_rates.icu }}/day</span>
+    </div>
+  </div>
+
+  <div style="margin-top:1.1rem;">
+    <div class="muted" style="margin-bottom:0.4rem;">Specializations</div>
+    {% if hospital.specializations %}
+      <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+        {% for spec in hospital.specializations %}
+          <span class="pill">{{ spec }}</span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <span class="muted">General Emergency Care</span>
+    {% endif %}
+  </div>
+
+  <div style="margin-top:1.35rem; display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <a class="btn" href="{% url 'django-emergency' %}">Dispatch Emergency Here</a>
+    <a class="btn btn-secondary" href="{% url 'django-book-bed' %}?hospital={{ hospital.id }}">Book Bed</a>
+    <a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ hospital.latitude }},{{ hospital.longitude }}">Get Directions</a>
+    <a class="btn btn-secondary" href="{% url 'django-hospitals' %}">&larr; Back to Hospitals</a>
+  </div>
+</div>
+
+<div class="card" style="max-width:520px;">
+  <span class="pill">CSRF Protected Bed Management</span>
+  <h2 style="margin:0.5rem 0 0.25rem;">Update Hospital Bed Count</h2>
+  <p class="muted" style="margin-top:0;">Updates save to Django SQLite and reflect immediately across the React UI and Django directory.</p>
+  <form method="post" action="">
+    {% csrf_token %}
+    {% if bed_form.non_field_errors %}
+      <div class="alert alert-error">{{ bed_form.non_field_errors }}</div>
+    {% endif %}
+    {% for field in bed_form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button class="btn" type="submit">Update Bed Availability</button>
+  </form>
+</div>
+{% endblock %}

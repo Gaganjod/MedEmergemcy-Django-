@@ -127,52 +127,16 @@ export default function BloodBankPage() {
       }
     };
     fetchDonors();
+    fetchBloodRequests(31.326, 75.5762);
   }, []);
 
   const fetchBloodRequests = async (lat: number, lng: number) => {
     setRequestsLoading(true);
     try {
-      const response = await fetch("/api/hospitals/nearby", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          latitude: lat,
-          longitude: lng,
-          radius: 10000,
-        }),
-      });
+      const response = await fetch(`/api/blood-requests?status=open&lat=${lat}&lng=${lng}`);
       const data = await response.json();
-      if (data.success && data.hospitals.length > 0) {
-        const bloodTypesForRequests = ["O-", "A+", "B+", "AB+", "O+", "A-", "B-", "AB-"];
-        const urgencyLevels: Array<"critical" | "urgent" | "normal"> = ["critical", "urgent", "normal"];
-        
-        const requests: BloodRequest[] = data.hospitals.slice(0, 3).map((hospital: any, index: number) => {
-          const randomBloodType = bloodTypesForRequests[Math.floor(Math.random() * bloodTypesForRequests.length)];
-          const randomUrgency = urgencyLevels[index % 3];
-          const randomUnits = Math.floor(Math.random() * 3) + 1;
-          
-          const distance = hospital.latitude && hospital.longitude && lat && lng
-            ? ((Math.sqrt(
-                Math.pow(hospital.latitude - lat, 2) +
-                Math.pow(hospital.longitude - lng, 2)
-              ) * 111).toFixed(1))
-            : "0";
-          
-          return {
-            id: hospital.id,
-            bloodType: randomBloodType,
-            units: randomUnits,
-            hospital: hospital.name,
-            urgency: randomUrgency,
-            distance: `${distance} km`,
-            phone: hospital.phone,
-            latitude: hospital.latitude,
-            longitude: hospital.longitude,
-            address: hospital.address,
-          };
-        });
-        
-        setBloodRequests(requests);
+      if (data.success && Array.isArray(data.requests)) {
+        setBloodRequests(data.requests);
       }
     } catch (error) {
       console.error("Failed to fetch blood requests:", error);

@@ -1,0 +1,91 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Emergency Queue Management | Medicare+ Django{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+    <div>
+      <span class="pill pill-red">Authorized Medical Staff Only &bull; Priority Triage</span>
+      <h1 style="margin:0.5rem 0 0.25rem;">Emergency Queue Management</h1>
+      <p class="muted" style="margin:0;">
+        {% if can_manage %}
+          Signed in as <strong>Authorized Medical Staff ({{ user.email }})</strong> &mdash; triage classification enabled.
+        {% else %}
+          Access Restricted: Emergency Queue Management is only visible to authorized medical staff (<code>staff@demo.com</code> / <code>demo123</code>).
+        {% endif %}
+      </p>
+    </div>
+    {% if not can_manage %}
+      <a class="btn" href="{% url 'django-login' %}?next={% url 'django-queue' %}">Staff Login</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_manage %}
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Case</th>
+        <th>Patient &amp; Hospital</th>
+        <th>Priority</th>
+        <th>Arrival Status</th>
+        <th>Triage Control</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in emergencies %}
+        <tr>
+          <td>
+            <strong>#{{ item.id }}</strong><br />
+            <span class="muted">{{ item.emergency_type|title }}</span>
+          </td>
+          <td>
+            <strong>{{ item.patient_name }}</strong> ({{ item.patient_phone }})<br />
+            <span class="muted">
+              {% if item.assigned_hospital %}{{ item.assigned_hospital.name }}{% else %}Pending Hospital{% endif %}
+              {% if item.triaged_by %} &bull; Triaged by {{ item.triaged_by.name }}{% endif %}
+            </span>
+          </td>
+          <td>
+            <span class="pill {% if item.priority == 'critical' %}pill-red{% else %}pill-green{% endif %}">
+              {{ item.priority|upper }}
+            </span>
+          </td>
+          <td><span class="pill">{{ item.status|upper }}</span></td>
+          <td>
+            <form method="post" action="{% url 'django-queue' %}" style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
+              {% csrf_token %}
+              <input type="hidden" name="emergency_id" value="{{ item.id }}" />
+              <select name="priority" style="padding:0.35rem; border-radius:6px; background:#0d0d14; color:var(--text); border:1px solid var(--border);">
+                {% for val, label in priority_choices %}
+                  <option value="{{ val }}" {% if item.priority == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <select name="status" style="padding:0.35rem; border-radius:6px; background:#0d0d14; color:var(--text); border:1px solid var(--border);">
+                {% for val, label in status_choices %}
+                  <option value="{{ val }}" {% if item.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" name="triage_notes" value="{{ item.triage_notes }}" placeholder="Notes" style="padding:0.35rem; width:130px; border-radius:6px; background:#0d0d14; color:var(--text); border:1px solid var(--border);" />
+              <button class="btn" type="submit" style="padding:0.35rem 0.7rem; font-size:0.8rem;">Update</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="muted">No emergency cases in queue.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <h2 style="margin-top:0;">Medical Staff Access Required</h2>
+  <p class="muted">
+    Patients cannot view or modify hospital emergency queue cases. Return to your portal home or sign in with an authorized Medical Staff account.
+  </p>
+  <a class="btn btn-secondary" href="{% url 'django-home' %}">Back to Home</a>
+</div>
+{% endif %}
+{% endblock %}
