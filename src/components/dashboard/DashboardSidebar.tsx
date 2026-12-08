@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   Heart,
   LayoutDashboard,
@@ -13,6 +12,7 @@ import {
   FileText,
   Droplets,
   Pill,
+  BellRing,
   Settings,
   LogOut,
   User,
@@ -24,18 +24,33 @@ import {
 import { useAuthStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const menuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-  { icon: AlertTriangle, label: "Emergency SOS", href: "/emergency" },
-  { icon: Building2, label: "Hospitals & Beds", href: "/dashboard/hospitals" },
-  { icon: Stethoscope, label: "Specialists", href: "/dashboard/specialists" },
-  { icon: Calendar, label: "Appointments", href: "/dashboard/appointments" },
-  { icon: FileText, label: "Medical Records", href: "/dashboard/records" },
-  { icon: ClipboardList, label: "Prescriptions", href: "/dashboard/prescriptions" },
-  { icon: Pill, label: "Medicines", href: "/dashboard/medicines" },
-  { icon: Droplets, label: "Blood Bank", href: "/dashboard/blood-bank" },
-  { icon: Pill, label: "Medicine Reminders", href: "/dashboard/reminders" },
-  { icon: Brain, label: "Symptom Checker", href: "/dashboard/symptoms" },
+const menuSections = [
+  {
+    title: "Care & Response",
+    items: [
+      { icon: LayoutDashboard, label: "Overview", href: "/dashboard" },
+      { icon: AlertTriangle, label: "Emergency SOS", href: "/emergency", urgent: true },
+      { icon: Building2, label: "Hospitals & Beds", href: "/dashboard/hospitals" },
+      { icon: Brain, label: "Symptom Checker", href: "/dashboard/symptoms" },
+    ],
+  },
+  {
+    title: "Clinical",
+    items: [
+      { icon: Stethoscope, label: "Specialists", href: "/dashboard/specialists" },
+      { icon: Calendar, label: "Appointments", href: "/dashboard/appointments" },
+      { icon: ClipboardList, label: "Prescriptions", href: "/dashboard/prescriptions" },
+      { icon: FileText, label: "Medical Records", href: "/dashboard/records" },
+    ],
+  },
+  {
+    title: "Pharmacy & Blood",
+    items: [
+      { icon: Pill, label: "Medicines", href: "/dashboard/medicines" },
+      { icon: BellRing, label: "Dose Reminders", href: "/dashboard/reminders" },
+      { icon: Droplets, label: "Blood Bank", href: "/dashboard/blood-bank" },
+    ],
+  },
 ];
 
 const bottomItems = [
@@ -59,7 +74,6 @@ export function DashboardSidebar() {
       user.activePortal !== "patient" &&
       ["doctor", "hospital", "admin"].includes(user.role)
   );
-  const visibleMenuItems = menuItems;
 
   const handleLogout = async () => {
     try {
@@ -72,106 +86,118 @@ export function DashboardSidebar() {
   };
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex flex-col z-40">
-      <div className="p-6">
-        <Link href="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-red-700 rounded-xl flex items-center justify-center">
-            <Heart className="w-5 h-5 text-white" fill="currentColor" />
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">
+      <div className="h-16 px-5 border-b border-sidebar-border flex items-center justify-between shrink-0">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center shadow-sm shadow-red-600/20">
+            <Heart className="w-4 h-4 text-white" fill="currentColor" />
           </div>
           <div>
-            <span className="text-lg font-bold block leading-tight">
+            <span className="text-sm font-bold tracking-tight block leading-none">
               Med<span className="text-red-500">Emergency</span>
             </span>
-            <span className="text-[10px] uppercase tracking-wider text-red-400 font-semibold">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Patient Portal
             </span>
           </div>
         </Link>
       </div>
 
-      <nav className="flex-1 px-3 overflow-y-auto scrollbar-hide">
-        <div className="space-y-1">
-          {visibleMenuItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link key={item.href} href={item.href}>
-                <motion.div
-                  whileHover={{ x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
-                    isActive
-                      ? "bg-red-500/10 text-red-400"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                  )}
-                >
-                  <item.icon className="w-5 h-5" />
-                  <span className="text-sm font-medium">{item.label}</span>
-                  {isActive && (
-                    <motion.div
-                      layoutId="activeIndicator"
-                      className="ml-auto w-1.5 h-1.5 rounded-full bg-red-500"
+      <nav className="flex-1 px-3 py-4 overflow-y-auto scrollbar-hide space-y-5">
+        {menuSections.map((section) => (
+          <div key={section.title}>
+            <p className="px-3 mb-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground/75">
+              {section.title}
+            </p>
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors relative",
+                      isActive
+                        ? "bg-accent text-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                    )}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-red-500" />
+                    )}
+                    <item.icon
+                      className={cn(
+                        "w-4 h-4 shrink-0",
+                        item.urgent
+                          ? "text-red-400"
+                          : isActive
+                          ? "text-foreground"
+                          : "text-muted-foreground"
+                      )}
                     />
-                  )}
-                </motion.div>
-              </Link>
-            );
-          })}
-        </div>
+                    <span className="truncate">{item.label}</span>
+                    {item.urgent && (
+                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      <div className="p-3 border-t border-sidebar-border">
+      <div className="p-3 border-t border-sidebar-border space-y-2 shrink-0">
         {isStaff && (
-          <Link href="/staff" className="block mb-2">
-            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/20 transition-colors">
-              <Activity className="w-4 h-4" />
+          <Link href="/staff" className="block">
+            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/15 transition-colors">
+              <Activity className="w-3.5 h-3.5" />
               Open Medical Staff Portal
             </div>
           </Link>
         )}
-        <div className="space-y-1 mb-3">
+
+        <div className="space-y-0.5">
           {bottomItems.map((item) => {
             const isActive = pathname === item.href;
             return (
-              <Link key={item.href} href={item.href}>
-                <motion.div
-                  whileHover={{ x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
-                    isActive
-                      ? "bg-red-500/10 text-red-400"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                  )}
-                >
-                  <item.icon className="w-5 h-5" />
-                  <span className="text-sm font-medium">{item.label}</span>
-                </motion.div>
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-accent text-foreground"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                )}
+              >
+                <item.icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
+
+          {mounted && user && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
 
-        <motion.button
-          whileHover={{ x: 4 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
-        >
-          <LogOut className="w-5 h-5" />
-          <span className="text-sm font-medium">Logout</span>
-        </motion.button>
-
-        {user && (
-          <div className="mt-4 p-3 rounded-xl bg-white/5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold">
-                {user.name.charAt(0)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{user.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-              </div>
+        {mounted && user && (
+          <div className="p-2.5 rounded-xl bg-secondary/60 border border-border/70 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-red-500/15 border border-red-500/25 flex items-center justify-center text-red-400 font-semibold text-xs shrink-0">
+              {user.name?.charAt(0)?.toUpperCase() || "P"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold truncate">{user.name}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
             </div>
           </div>
         )}

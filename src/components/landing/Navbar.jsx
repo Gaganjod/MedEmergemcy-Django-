@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { useRouter, usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuthStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Heart,
@@ -14,17 +15,17 @@ import {
   X,
   Phone,
   Stethoscope,
-  Building2,
-  ShieldCheck,
-  Droplets,
   LogOut,
   LayoutDashboard,
+  AlertTriangle,
 } from "lucide-react";
 
 const navLinks = [
-  { name: "Blood Bank", href: "/dashboard/blood-bank", icon: Droplets },
-  { name: "Hospitals", href: "/dashboard/hospitals", icon: Building2 },
-  { name: "About", href: "/about", icon: ShieldCheck },
+  { name: "Emergency SOS", href: "/emergency" },
+  { name: "Hospitals", href: "/dashboard/hospitals" },
+  { name: "Blood Bank", href: "/dashboard/blood-bank" },
+  { name: "Specialists", href: "/dashboard/specialists" },
+  { name: "About", href: "/about" },
 ];
 
 export function Navbar() {
@@ -32,14 +33,21 @@ export function Navbar() {
   const [mounted, setMounted] = useState(false);
   const { user, isAuthenticated, logout } = useAuthStore();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
   const signedIn = mounted && isAuthenticated && user;
   const isStaff = Boolean(
-    signedIn && user.activePortal !== "patient" && ["doctor", "hospital", "admin"].includes(user.role)
+    signedIn &&
+      user.activePortal !== "patient" &&
+      ["doctor", "hospital", "admin"].includes(user.role)
   );
 
   const handleSignOut = async () => {
@@ -55,105 +63,118 @@ export function Navbar() {
   };
 
   return (
-    <motion.nav
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className="fixed top-0 left-0 right-0 z-[100]"
-    >
-      <div className="mx-4 mt-4 relative">
-        <div className="glass bg-background/85 backdrop-blur-xl rounded-2xl px-6 py-3.5 relative z-[100] shadow-lg">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3 group">
-              <motion.div
-                whileHover={{ scale: 1.1, rotate: 5 }}
-                className="relative"
-              >
-                <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-red-700 rounded-xl flex items-center justify-center">
-                  <Heart className="w-5 h-5 text-white" fill="currentColor" />
-                </div>
-                <div className="absolute -inset-1 bg-red-500/20 rounded-xl blur-lg group-hover:bg-red-500/40 transition-all" />
-              </motion.div>
-              <span className="text-xl font-bold tracking-tight">
-                Med<span className="text-red-500">Emergency</span>
-              </span>
-            </Link>
+    <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center shadow-sm shadow-red-600/20 group-hover:scale-105 transition-transform">
+            <Heart className="w-4 h-4 text-white" fill="currentColor" />
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-base font-bold tracking-tight">
+              Med<span className="text-red-500">Emergency</span>
+            </span>
+          </div>
+        </Link>
 
-            <div className="hidden lg:flex items-center gap-1">
-              {navLinks.map((link) => (
-                <Link key={link.name} href={link.href}>
-                  <motion.div
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="px-4 py-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all flex items-center gap-2"
-                  >
-                    <link.icon className="w-4 h-4" />
-                    {link.name}
-                  </motion.div>
-                </Link>
-              ))}
-            </div>
-
-            <div className="hidden lg:flex items-center gap-3">
-              <ThemeToggle />
-              <motion.a
-                href="tel:108"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 rounded-xl border border-red-500/20 hover:bg-red-500/20 transition-all"
+        <nav className="hidden lg:flex items-center gap-1">
+          {navLinks.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
+                  active
+                    ? "text-foreground bg-accent"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent/70"
+                )}
               >
-                <Phone className="w-4 h-4" />
-                <span className="font-semibold">108</span>
-              </motion.a>
-              <Link href={isStaff ? "/staff" : "/staff/login"}>
-                <Button variant="ghost" className="rounded-xl gap-2 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10">
-                  <Stethoscope className="w-4 h-4" />
-                  Staff Portal
+                {link.name}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <a
+            href="tel:108"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/15 transition-colors text-xs font-semibold tabular-nums"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+            <Phone className="w-3.5 h-3.5" />
+            108
+          </a>
+
+          <Link href={isStaff ? "/staff" : "/staff/login"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              Staff Portal
+            </Button>
+          </Link>
+
+          <div className="h-4 w-px bg-border mx-0.5" />
+
+          <ThemeToggle />
+
+          {signedIn ? (
+            <>
+              <Link href={isStaff ? "/staff" : "/dashboard"}>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  {isStaff ? "Command" : "Dashboard"}
                 </Button>
               </Link>
-              {signedIn ? (
-                <>
-                  <Link href={isStaff ? "/staff" : "/dashboard"}>
-                    <Button variant="ghost" className="rounded-xl gap-2">
-                      <LayoutDashboard className="w-4 h-4" />
-                      {isStaff ? "Command" : "Dashboard"}
-                    </Button>
-                  </Link>
-                  <Button
-                    onClick={handleSignOut}
-                    variant="outline"
-                    className="rounded-xl gap-2 border-red-500/30 text-red-400 hover:bg-red-500/10"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Sign Out
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link href="/login">
-                    <Button variant="ghost" className="rounded-xl">
-                      Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 border-0">
-                      Get Started
-                    </Button>
-                  </Link>
-                </>
-              )}
-            </div>
-
-            <div className="lg:hidden flex items-center gap-2">
-              <ThemeToggle />
-              <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="p-2 hover:bg-white/5 rounded-xl transition-colors"
+              <Button
+                onClick={handleSignOut}
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-muted-foreground hover:text-red-400"
               >
-                {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link href="/login">
+                <Button variant="ghost" size="sm">
+                  Sign In
+                </Button>
+              </Link>
+              <Link href="/register">
+                <Button
+                  size="sm"
+                  className="bg-red-600 hover:bg-red-500 text-white shadow-sm shadow-red-600/25"
+                >
+                  Get Started
+                </Button>
+              </Link>
+            </>
+          )}
+        </div>
+
+        <div className="lg:hidden flex items-center gap-2">
+          <a
+            href="tel:108"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold tabular-nums"
+          >
+            <Phone className="w-3.5 h-3.5" />
+            108
+          </a>
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            aria-label={isOpen ? "Close menu" : "Open menu"}
+            className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border hover:bg-accent transition-colors cursor-pointer"
+          >
+            {isOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
         </div>
       </div>
 
@@ -163,76 +184,74 @@ export function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden mx-4 mt-2 overflow-hidden"
+            transition={{ duration: 0.2 }}
+            className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl overflow-hidden"
           >
-            <div className="glass rounded-2xl p-4 space-y-2">
-              {navLinks.map((link, i) => (
-                <motion.div
-                  key={link.name}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.1 }}
+            <div className="max-w-7xl mx-auto px-4 py-4 space-y-1.5">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    "flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                    pathname === link.href
+                      ? "bg-accent text-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
+                  )}
                 >
-                  <Link
-                    href={link.href}
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors"
-                  >
-                    <link.icon className="w-5 h-5 text-red-400" />
-                    {link.name}
-                  </Link>
-                </motion.div>
+                  <span>{link.name}</span>
+                  {link.href === "/emergency" && (
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                  )}
+                </Link>
               ))}
-              <div className="pt-4 border-t border-white/10 space-y-2">
-                <a
-                  href="tel:108"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-red-500/10 text-red-400 rounded-xl border border-red-500/20"
-                >
-                  <Phone className="w-4 h-4" />
-                  <span className="font-semibold">Ambulance (India): 108</span>
-                </a>
-                <Link href={isStaff ? "/staff" : "/staff/login"} onClick={() => setIsOpen(false)}>
-                  <Button variant="outline" className="w-full rounded-xl gap-2 border-emerald-500/30 text-emerald-400">
+
+              <div className="pt-3 mt-3 border-t border-border space-y-2">
+                <Link href={isStaff ? "/staff" : "/staff/login"} className="block">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-2 border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/10"
+                  >
                     <Stethoscope className="w-4 h-4" />
                     Medical Staff Portal
                   </Button>
                 </Link>
                 {signedIn ? (
-                  <>
-                    <Link href={isStaff ? "/staff" : "/dashboard"} onClick={() => setIsOpen(false)}>
-                      <Button variant="ghost" className="w-full rounded-xl gap-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link href={isStaff ? "/staff" : "/dashboard"}>
+                      <Button variant="outline" className="w-full gap-1.5">
                         <LayoutDashboard className="w-4 h-4" />
-                        {isStaff ? "Staff Command" : "Dashboard"}
+                        {isStaff ? "Command" : "Dashboard"}
                       </Button>
                     </Link>
                     <Button
                       onClick={handleSignOut}
                       variant="outline"
-                      className="w-full rounded-xl gap-2 border-red-500/30 text-red-400"
+                      className="w-full gap-1.5 border-red-500/30 text-red-400"
                     >
                       <LogOut className="w-4 h-4" />
                       Sign Out
                     </Button>
-                  </>
+                  </div>
                 ) : (
-                  <>
-                    <Link href="/login" onClick={() => setIsOpen(false)}>
-                      <Button variant="ghost" className="w-full rounded-xl">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link href="/login">
+                      <Button variant="outline" className="w-full">
                         Sign In
                       </Button>
                     </Link>
-                    <Link href="/register" onClick={() => setIsOpen(false)}>
-                      <Button className="w-full rounded-xl bg-gradient-to-r from-red-600 to-red-500">
+                    <Link href="/register">
+                      <Button className="w-full bg-red-600 hover:bg-red-500 text-white">
                         Get Started
                       </Button>
                     </Link>
-                  </>
+                  </div>
                 )}
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.nav>
+    </header>
   );
 }

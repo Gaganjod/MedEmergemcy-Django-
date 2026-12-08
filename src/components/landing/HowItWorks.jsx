@@ -1,110 +1,95 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Smartphone, MapPin, Ambulance, Building2, CheckCircle } from "lucide-react";
+import { Ambulance, Building2, CheckCircle2, MapPin, Smartphone } from "lucide-react";
 
 const steps = [
   {
-    step: 1,
+    code: "01",
+    time: "0:00",
     icon: Smartphone,
-    title: "Press HELP NOW",
-    description: "One tap activates the emergency system and auto-detects your location",
-    color: "from-red-500 to-orange-500",
+    title: "Trigger SOS",
+    description: "One tap opens emergency triage or five rapid taps dispatch a silent alert.",
   },
   {
-    step: 2,
+    code: "02",
+    time: "0:05",
     icon: MapPin,
-    title: "Location Detected",
-    description: "GPS pinpoints your exact location and identifies nearby hospitals",
-    color: "from-blue-500 to-cyan-500",
+    title: "Pinpoint GPS",
+    description: "Coordinates resolve automatically to identify the nearest capable trauma center.",
   },
   {
-    step: 3,
+    code: "03",
+    time: "0:30",
     icon: Building2,
-    title: "Hospital Notified",
-    description: "Nearest hospitals receive your emergency request with full details",
-    color: "from-purple-500 to-pink-500",
+    title: "Hospital Triage",
+    description: "On-duty medical staff review priority, symptoms, and patient history immediately.",
   },
   {
-    step: 4,
+    code: "04",
+    time: "1:00",
     icon: Ambulance,
-    title: "Ambulance Dispatched",
-    description: "Track the ambulance in real-time as it rushes to your location",
-    color: "from-green-500 to-emerald-500",
+    title: "Unit Dispatched",
+    description: "An available ambulance is assigned with live driver contact and ETA tracking.",
   },
   {
-    step: 5,
-    icon: CheckCircle,
-    title: "Help Arrives",
-    description: "Professional medical team arrives prepared with your medical history",
-    color: "from-amber-500 to-yellow-500",
+    code: "05",
+    time: "~8m",
+    icon: CheckCircle2,
+    title: "Care Arrives",
+    description: "Paramedics and receiving ER teams coordinate arrival before handover.",
   },
 ];
 
 export function HowItWorks() {
   return (
-    <section className="py-24 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-red-500/5 to-transparent" />
-
-      <div className="container mx-auto px-4 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-16"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-500/10 border border-green-500/20 text-green-400 mb-6"
-          >
-            <CheckCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">Simple 5-Step Process</span>
-          </motion.div>
-
-          <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            How It <span className="text-gradient">Works</span>
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Getting emergency help has never been easier. Our streamlined process ensures help reaches you in minutes.
+    <section className="py-24 border-y border-border/60 bg-secondary/20 relative">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+          <div className="max-w-xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-3">
+              Dispatch Protocol
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              From SOS tap to bedside readiness
+            </h2>
+          </div>
+          <p className="text-sm text-muted-foreground max-w-sm">
+            A deterministic 5-stage workflow eliminating phone handoffs and manual dispatch delays.
           </p>
-        </motion.div>
+        </div>
 
-        <div className="relative max-w-5xl mx-auto">
-          <div className="hidden lg:block absolute top-1/2 left-0 right-0 h-0.5 bg-gradient-to-r from-red-500/20 via-blue-500/20 to-green-500/20 -translate-y-1/2" />
-
-          <div className="grid lg:grid-cols-5 gap-8">
-            {steps.map((step, index) => (
-              <motion.div
-                key={step.step}
-                initial={{ opacity: 0, y: 50 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.15 }}
-                className="relative"
-              >
-                <div className="flex flex-col items-center text-center">
-                  <motion.div
-                    whileHover={{ scale: 1.1, rotate: 5 }}
-                    className={`relative w-20 h-20 rounded-2xl bg-gradient-to-br ${step.color} flex items-center justify-center mb-4 shadow-lg`}
-                  >
-                    <step.icon className="w-9 h-9 text-white" />
-                    <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-background border-2 border-white/20 flex items-center justify-center text-sm font-bold">
-                      {step.step}
-                    </div>
-                  </motion.div>
-
-                  <h3 className="text-lg font-semibold mb-2">{step.title}</h3>
-                  <p className="text-sm text-muted-foreground">{step.description}</p>
+        <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
+          {steps.map((step, index) => (
+            <motion.div
+              key={step.code}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ duration: 0.35, delay: index * 0.06 }}
+              className="clinical-surface p-5 flex flex-col justify-between relative"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-5">
+                  <span className="font-mono text-xs font-semibold text-muted-foreground">
+                    STEP {step.code}
+                  </span>
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-secondary border border-border text-foreground">
+                    {step.time}
+                  </span>
                 </div>
 
-                {index < steps.length - 1 && (
-                  <div className="lg:hidden w-0.5 h-8 bg-gradient-to-b from-white/20 to-transparent mx-auto my-4" />
-                )}
-              </motion.div>
-            ))}
-          </div>
+                <div className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center mb-4">
+                  <step.icon className="w-5 h-5 text-red-400" />
+                </div>
+
+                <h3 className="text-base font-semibold mb-1.5">{step.title}</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  {step.description}
+                </p>
+              </div>
+            </motion.div>
+          ))}
         </div>
       </div>
     </section>

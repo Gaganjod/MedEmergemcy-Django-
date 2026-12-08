@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import ThemeToggle from "@/components/ThemeToggle";
 import {
   ShieldCheck,
   Mail,
@@ -23,6 +23,13 @@ import { useAuthStore } from "@/lib/store";
 import { toast } from "sonner";
 
 const STAFF_ROLES = ["doctor", "hospital", "admin"];
+
+const staffCapabilities = [
+  { icon: Ambulance, label: "Approve SOS requests & dispatch live ambulance units" },
+  { icon: CalendarCheck, label: "Confirm or reschedule patient OPD appointments" },
+  { icon: BedDouble, label: "Control General, Oxygen, ER & ICU ward occupancy" },
+  { icon: ShieldCheck, label: "Enforced HospitalStaff & Administrator RBAC isolation" },
+];
 
 export default function StaffLoginPage() {
   const [email, setEmail] = useState("");
@@ -75,119 +82,157 @@ export default function StaffLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex">
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-700 via-teal-800 to-slate-950" />
-        <div className="absolute inset-0 grid-pattern opacity-20" />
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-400/15 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-cyan-400/15 rounded-full blur-3xl" />
+    <div className="min-h-screen flex bg-background">
+      {/* Left Architectural Clinical Staff Panel */}
+      <aside className="hidden lg:flex lg:w-[46%] xl:w-[44%] relative overflow-hidden bg-[#09090b] text-white border-r border-white/[0.08] flex-col justify-between p-12">
+        <div
+          className="absolute inset-0 pointer-events-none opacity-60"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
+            backgroundSize: "44px 44px",
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.16), transparent 55%)",
+          }}
+        />
 
-        <div className="relative z-10 flex flex-col justify-center p-12 text-white">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <Link href="/" className="flex items-center gap-3 mb-10">
-              <div className="w-12 h-12 bg-white/15 backdrop-blur rounded-xl flex items-center justify-center">
-                <Stethoscope className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-2xl font-bold block">MedEmergency</span>
-                <span className="text-xs uppercase tracking-wider text-emerald-200 font-semibold">
-                  Medical Staff Command Portal
-                </span>
-              </div>
-            </Link>
-
-            <h1 className="text-4xl md:text-5xl font-bold mb-6">
-              Hospital Operations
-              <br />
-              &amp; Rapid Dispatch
-            </h1>
-            <p className="text-lg text-white/80 mb-8 max-w-md">
-              Separate clinical workstation for doctors and hospital coordinators to approve appointments, classify ER triage, and dispatch ambulances.
-            </p>
-
-            <div className="space-y-4">
-              {[
-                { icon: Ambulance, text: "Approve SOS Requests & Dispatch Ambulances" },
-                { icon: CalendarCheck, text: "Review & Approve Patient Appointments" },
-                { icon: BedDouble, text: "Manage Hospital Wards & Bed Occupancy" },
-                { icon: ShieldCheck, text: "Strict HospitalStaff & Admin RBAC Protection" },
-              ].map((item, i) => (
-                <motion.div
-                  key={item.text}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.25 + i * 0.08 }}
-                  className="flex items-center gap-3"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
-                    <item.icon className="w-4 h-4 text-emerald-200" />
-                  </div>
-                  <span className="text-sm">{item.text}</span>
-                </motion.div>
-              ))}
+        <div className="relative z-10">
+          <Link href="/" className="inline-flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-600/20">
+              <Stethoscope className="w-5 h-5 text-white" />
             </div>
-          </motion.div>
+            <div>
+              <span className="text-xl font-bold tracking-tight block leading-none">
+                Med<span className="text-emerald-400">Staff</span>
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-300/80">
+                Clinical Command Center
+              </span>
+            </div>
+          </Link>
         </div>
-      </div>
 
-      <div className="flex-1 flex items-center justify-center p-8">
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full max-w-md"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold mb-4">
-            <ShieldCheck className="w-4 h-4" />
-            Medical Staff Portal Login
+        <div className="relative z-10 space-y-8 max-w-md">
+          <div>
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold mb-5">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Restricted Clinical Access
+            </span>
+            <h1 className="text-4xl font-extrabold tracking-tight leading-[1.1] mb-4">
+              Hospital operations &amp; rapid ER dispatch.
+            </h1>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Dedicated clinical workspace for doctors, hospital coordinators, and administrators to triage SOS cases and manage bed capacity.
+            </p>
           </div>
 
-          <div className="mb-7">
-            <h2 className="text-3xl font-bold mb-2">Staff Sign In</h2>
-            <p className="text-muted-foreground">
-              Sign in with authorized doctor, hospital, or administrator credentials
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-3.5">
+            {staffCapabilities.map((item) => (
+              <div key={item.label} className="flex items-center gap-3 text-sm text-zinc-200">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                  <item.icon className="w-4 h-4" />
+                </div>
+                <span>{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between text-xs text-zinc-500 border-t border-white/[0.08] pt-6">
+          <span>HospitalStaff &amp; Admin Scope</span>
+          <Link href="/login" className="text-zinc-300 hover:text-white transition-colors">
+            Patient Login &rarr;
+          </Link>
+        </div>
+      </aside>
+
+      {/* Right Staff Login Form */}
+      <div className="flex-1 flex flex-col justify-between p-6 sm:p-10">
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/" className="lg:hidden inline-flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center">
+              <Stethoscope className="w-4 h-4 text-white" />
+            </div>
+            <span className="text-lg font-bold tracking-tight">
+              Med<span className="text-emerald-400">Staff</span>
+            </span>
+          </Link>
+
+          <div className="ml-auto flex items-center gap-2.5">
+            <div className="inline-flex p-0.5 rounded-lg bg-secondary border border-border text-xs">
+              <Link
+                href="/login"
+                className="px-2.5 py-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Patient
+              </Link>
+              <span className="px-2.5 py-1 rounded-md bg-background text-emerald-400 font-medium shadow-xs">
+                Staff Portal
+              </span>
+            </div>
+            <ThemeToggle />
+          </div>
+        </div>
+
+        <div className="w-full max-w-[400px] mx-auto py-10">
+          <div className="mb-8">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-emerald-400 mb-2">
+              Clinician Authentication
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">
+              Staff Sign In
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Sign in with authorized doctor, hospital, or administrator credentials.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="staff-email">Staff Email</Label>
+              <Label htmlFor="staff-email" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Staff Email
+              </Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 <Input
                   id="staff-email"
                   type="email"
                   placeholder="doctor@hospital.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 h-12 rounded-xl bg-secondary/50 border-white/10"
+                  className="pl-10 h-11 rounded-xl"
                   required
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="staff-password">Password</Label>
+              <Label htmlFor="staff-password" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Password
+              </Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 <Input
                   id="staff-password"
                   type={showPassword ? "text" : "password"}
+                  placeholder="Enter staff password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 pr-10 h-12 rounded-xl bg-secondary/50 border-white/10"
+                  className="pl-10 pr-10 h-11 rounded-xl"
                   required
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -195,26 +240,36 @@ export default function StaffLoginPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-lg text-white"
+              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-sm shadow-emerald-600/20 mt-2"
             >
               {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
                   Open Staff Command Portal
-                  <ArrowRight className="w-5 h-5 ml-2" />
+                  <ArrowRight className="w-4 h-4 ml-1" />
                 </>
               )}
             </Button>
           </form>
 
-          <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10 text-center text-sm">
-            <p className="text-muted-foreground mb-1">Looking for the Patient Portal?</p>
-            <Link href="/login" className="text-red-400 hover:text-red-300 font-semibold">
-              Go to Patient Login &rarr;
+          <div className="mt-6 p-4 rounded-xl bg-secondary/50 border border-border flex items-center justify-between gap-3 text-xs">
+            <div>
+              <p className="font-semibold text-foreground">Patient Account?</p>
+              <p className="text-muted-foreground mt-0.5">Return to the patient sign-in portal</p>
+            </div>
+            <Link
+              href="/login"
+              className="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 font-semibold hover:bg-red-500/20 transition-colors shrink-0"
+            >
+              Patient Login &rarr;
             </Link>
           </div>
-        </motion.div>
+        </div>
+
+        <div className="text-center text-xs text-muted-foreground">
+          Authenticated staff session with strict RBAC portal separation
+        </div>
       </div>
     </div>
   );

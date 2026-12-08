@@ -16,13 +16,23 @@ import {
 import { useAuthStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const staffMenuItems = [
-  { icon: LayoutDashboard, label: "Command Center", href: "/staff" },
-  { icon: Ambulance, label: "Ambulance & ER Dispatch", href: "/staff/emergencies" },
-  { icon: CalendarCheck, label: "Appointment Approvals", href: "/staff/appointments" },
-  { icon: BedDouble, label: "Hospital Beds & Wards", href: "/staff/beds" },
-  { icon: Pill, label: "Medicines & Rx", href: "/staff/medicines" },
-  { icon: Droplets, label: "Blood Bank & Donors", href: "/staff/blood-bank" },
+const staffSections = [
+  {
+    title: "Dispatch & Triage",
+    items: [
+      { icon: LayoutDashboard, label: "Command Center", href: "/staff" },
+      { icon: Ambulance, label: "Ambulance & ER", href: "/staff/emergencies" },
+      { icon: CalendarCheck, label: "Appointments", href: "/staff/appointments" },
+    ],
+  },
+  {
+    title: "Hospital Resources",
+    items: [
+      { icon: BedDouble, label: "Beds & Wards", href: "/staff/beds" },
+      { icon: Pill, label: "Medicines & Rx", href: "/staff/medicines" },
+      { icon: Droplets, label: "Blood Bank", href: "/staff/blood-bank" },
+    ],
+  },
 ];
 
 export function StaffSidebar() {
@@ -41,69 +51,85 @@ export function StaffSidebar() {
   };
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-emerald-500/20 hidden lg:flex flex-col z-40">
-      <div className="p-6 border-b border-border/60">
-        <Link href="/staff" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-700 rounded-xl flex items-center justify-center text-white">
-            <Stethoscope className="w-5 h-5" />
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">
+      <div className="h-16 px-5 border-b border-sidebar-border flex items-center shrink-0">
+        <Link href="/staff" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shadow-emerald-600/20">
+            <Stethoscope className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-base font-bold block leading-tight">
+            <span className="text-sm font-bold tracking-tight block leading-none">
               Med<span className="text-emerald-400">Staff</span>
             </span>
-            <span className="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400/90">
               Hospital Command
             </span>
           </div>
         </Link>
       </div>
 
-      <nav className="flex-1 px-3 py-4 overflow-y-auto scrollbar-hide">
-        <div className="space-y-1">
-          {staffMenuItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link key={item.href} href={item.href}>
-                <div
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
-                    isActive
-                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                  )}
-                >
-                  <item.icon className="w-5 h-5 flex-shrink-0" />
-                  <span className="text-sm font-medium">{item.label}</span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+      <nav className="flex-1 px-3 py-4 overflow-y-auto scrollbar-hide space-y-5">
+        {staffSections.map((section) => (
+          <div key={section.title}>
+            <p className="px-3 mb-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground/75">
+              {section.title}
+            </p>
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors relative",
+                      isActive
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                    )}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-emerald-500" />
+                    )}
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      <div className="p-3 border-t border-border/60 space-y-2">
-        <Link href="/">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors">
-            <ExternalLink className="w-4 h-4" />
-            <span>Public Portal Home</span>
-          </div>
+      <div className="p-3 border-t border-sidebar-border space-y-1.5 shrink-0">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          <span>Public Portal Home</span>
         </Link>
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
         >
-          <LogOut className="w-5 h-5" />
-          <span className="text-sm font-medium">Staff Sign Out</span>
+          <LogOut className="w-4 h-4 shrink-0" />
+          <span>Staff Sign Out</span>
         </button>
 
         {user && (
-          <div className="mt-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-            <p className="text-sm font-semibold truncate">{user.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] uppercase font-semibold">
-              {user.role}
-            </span>
+          <div className="mt-2 p-2.5 rounded-xl bg-emerald-500/[0.07] border border-emerald-500/20 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 font-semibold text-xs shrink-0">
+              {user.name?.charAt(0)?.toUpperCase() || "S"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold truncate">{user.name}</p>
+              <p className="font-mono text-[10px] uppercase text-emerald-400 truncate">
+                {user.role}
+              </p>
+            </div>
           </div>
         )}
       </div>

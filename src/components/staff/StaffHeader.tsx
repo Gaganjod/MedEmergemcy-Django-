@@ -1,16 +1,46 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuthStore } from "@/lib/store";
-import { ShieldCheck, LogOut, Ambulance, CalendarCheck, BedDouble, LayoutDashboard, Pill, Droplets } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  ShieldCheck,
+  LogOut,
+  Ambulance,
+  CalendarCheck,
+  BedDouble,
+  LayoutDashboard,
+  Pill,
+  Droplets,
+  Menu,
+  X,
+  Stethoscope,
+} from "lucide-react";
 import { toast } from "sonner";
+
+const staffMenuItems = [
+  { icon: LayoutDashboard, label: "Command Center", href: "/staff" },
+  { icon: Ambulance, label: "Ambulance & ER Dispatch", href: "/staff/emergencies" },
+  { icon: CalendarCheck, label: "Appointment Approvals", href: "/staff/appointments" },
+  { icon: BedDouble, label: "Hospital Beds & Wards", href: "/staff/beds" },
+  { icon: Pill, label: "Medicines & Rx", href: "/staff/medicines" },
+  { icon: Droplets, label: "Blood Bank & Donors", href: "/staff/blood-bank" },
+];
 
 export function StaffHeader() {
   const { user, logout } = useAuthStore();
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setShowMobileMenu(false);
+  }, [pathname]);
 
   const handleSignOut = async () => {
     try {
@@ -19,57 +49,126 @@ export function StaffHeader() {
       // ignore offline logout
     }
     logout();
+    setShowMobileMenu(false);
     toast.success("Signed out of Medical Staff Portal");
     router.push("/staff/login");
   };
 
   return (
-    <header className="h-16 bg-background/85 backdrop-blur-xl border-b border-emerald-500/20 sticky top-0 z-30">
-      <div className="h-full px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Medical Staff Portal
-          </span>
-          <span className="hidden md:inline text-sm text-muted-foreground">
-            Duty Officer: <strong className="text-foreground">{user?.name || "Staff"}</strong>
-          </span>
-        </div>
+    <>
+      <header className="h-16 bg-background/85 backdrop-blur-xl border-b border-border sticky top-0 z-30">
+        <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileMenu((prev) => !prev)}
+              aria-label={showMobileMenu ? "Close staff menu" : "Open staff menu"}
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border hover:bg-accent transition-colors cursor-pointer shrink-0"
+            >
+              {showMobileMenu ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
 
-        <div className="flex lg:hidden items-center gap-1 overflow-x-auto">
-          <Link href="/staff" className="p-2 rounded-lg hover:bg-white/5" title="Command Center">
-            <LayoutDashboard className="w-4 h-4" />
-          </Link>
-          <Link href="/staff/emergencies" className="p-2 rounded-lg hover:bg-white/5" title="ER Dispatch">
-            <Ambulance className="w-4 h-4" />
-          </Link>
-          <Link href="/staff/appointments" className="p-2 rounded-lg hover:bg-white/5" title="Appointments">
-            <CalendarCheck className="w-4 h-4" />
-          </Link>
-          <Link href="/staff/beds" className="p-2 rounded-lg hover:bg-white/5" title="Beds">
-            <BedDouble className="w-4 h-4" />
-          </Link>
-          <Link href="/staff/medicines" className="p-2 rounded-lg hover:bg-white/5" title="Medicines">
-            <Pill className="w-4 h-4" />
-          </Link>
-          <Link href="/staff/blood-bank" className="p-2 rounded-lg hover:bg-white/5" title="Blood Bank">
-            <Droplets className="w-4 h-4" />
-          </Link>
-        </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Medical Staff Portal</span>
+              <span className="sm:hidden">Staff</span>
+            </span>
 
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleSignOut}
-            className="rounded-xl gap-1.5 border-red-500/30 text-red-400 hover:bg-red-500/10"
+            <span className="hidden md:inline text-xs text-muted-foreground truncate">
+              Duty Officer: <strong className="text-foreground">{user?.name || "Staff"}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary border border-border font-mono text-[11px] text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              LIVE • 5s
+            </span>
+            <ThemeToggle />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleSignOut}
+              className="h-9 rounded-lg gap-1.5 border-border hover:border-red-500/30 hover:text-red-400"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {showMobileMenu && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-xs"
+            onClick={() => setShowMobileMenu(false)}
           >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </Button>
-        </div>
-      </div>
-    </header>
+            <motion.aside
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: "spring", damping: 30, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-72 h-full bg-sidebar border-r border-sidebar-border flex flex-col p-4"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-sidebar-border">
+                <Link href="/staff" className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white">
+                    <Stethoscope className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-sm">
+                    Med<span className="text-emerald-400">Staff</span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileMenu(false)}
+                  aria-label="Close staff menu"
+                  className="p-2 rounded-lg hover:bg-accent"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <nav className="flex-1 overflow-y-auto py-3 space-y-1">
+                {staffMenuItems.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                        active
+                          ? "bg-emerald-500/10 text-emerald-400"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                      )}
+                    >
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="pt-3 border-t border-sidebar-border">
+                <Button
+                  variant="outline"
+                  onClick={handleSignOut}
+                  className="w-full rounded-lg gap-2 border-red-500/30 text-red-400"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Staff Sign Out
+                </Button>
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

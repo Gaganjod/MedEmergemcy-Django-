@@ -21,7 +21,7 @@ export default function StaffPortalLayout({ children }) {
   if (!mounted) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-emerald-400" />
+        <Loader2 className="w-7 h-7 animate-spin text-emerald-400" />
       </div>
     );
   }
@@ -37,25 +37,27 @@ export default function StaffPortalLayout({ children }) {
   if (!isStaff) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
-        <div className="glass-card p-8 max-w-md w-full text-center border border-emerald-500/20">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-4">
-            <ShieldAlert className="w-7 h-7" />
+        <div className="glass-card p-8 max-w-md w-full text-center border-emerald-500/20">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-bold mb-2">Medical Staff Portal Only</h1>
-          <p className="text-sm text-muted-foreground mb-6">
+          <h1 className="text-2xl font-bold tracking-tight mb-2">
+            Medical Staff Portal Only
+          </h1>
+          <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
             {isAuthenticated && user
               ? `Signed in as ${user.name} (${user.role}). Only authorized medical staff can access dispatch and approvals.`
               : "Please sign in with medical staff credentials to access ambulance dispatch, triage, and appointment approvals."}
           </p>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             <Link href="/staff/login">
-              <Button className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white gap-2">
+              <Button className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-semibold">
                 <Stethoscope className="w-4 h-4" />
                 Sign In to Medical Staff Portal
               </Button>
             </Link>
             <Link href="/dashboard">
-              <Button variant="outline" className="w-full rounded-xl">
+              <Button variant="outline" className="w-full h-11 rounded-xl">
                 Go to Patient Portal
               </Button>
             </Link>
@@ -68,9 +70,9 @@ export default function StaffPortalLayout({ children }) {
   return (
     <div className="min-h-screen bg-background">
       <StaffSidebar />
-      <div className="lg:ml-64">
+      <div className="lg:pl-64">
         <StaffHeader />
-        <main className="p-6">{children}</main>
+        <main className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">{children}</main>
       </div>
     </div>
   );

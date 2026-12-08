@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import {
   AlertTriangle,
   Bell,
+  BellRing,
   Brain,
   Building2,
   Calendar,
@@ -35,7 +36,7 @@ import type { Appointment, Emergency, PortalNotification, Reminder } from "@/lib
 import { toast } from "sonner";
 
 const NAV_ITEMS = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", keywords: "home overview vitals" },
+  { icon: LayoutDashboard, label: "Overview", href: "/dashboard", keywords: "home overview vitals" },
   { icon: AlertTriangle, label: "Emergency SOS", href: "/emergency", keywords: "sos ambulance help panic" },
   { icon: Building2, label: "Hospitals & Beds", href: "/dashboard/hospitals", keywords: "beds ward icu nearby map" },
   { icon: Stethoscope, label: "Specialists", href: "/dashboard/specialists", keywords: "doctors opd consultation" },
@@ -44,22 +45,58 @@ const NAV_ITEMS = [
   { icon: ClipboardList, label: "Prescriptions", href: "/dashboard/prescriptions", keywords: "rx medicines doctor notes" },
   { icon: Pill, label: "Medicines", href: "/dashboard/medicines", keywords: "pharmacy catalog stock" },
   { icon: Droplets, label: "Blood Bank", href: "/dashboard/blood-bank", keywords: "donors camps urgent blood" },
-  { icon: Pill, label: "Medicine Reminders", href: "/dashboard/reminders", keywords: "pills schedule daily dose" },
+  { icon: BellRing, label: "Dose Reminders", href: "/dashboard/reminders", keywords: "pills schedule daily dose" },
   { icon: Brain, label: "Symptom Checker", href: "/dashboard/symptoms", keywords: "ai triage symptoms urgency" },
   { icon: User, label: "Profile", href: "/dashboard/profile", keywords: "blood group emergency contact" },
   { icon: Settings, label: "Settings", href: "/dashboard/settings", keywords: "password security account" },
 ];
 
+const ROUTE_TITLES: Record<string, string> = {
+  "/dashboard": "Patient Care Overview",
+  "/dashboard/hospitals": "Hospitals & Ward Beds",
+  "/dashboard/specialists": "Medical Specialists",
+  "/dashboard/appointments": "Appointments",
+  "/dashboard/records": "Medical Records",
+  "/dashboard/records/add": "Add Medical Record",
+  "/dashboard/prescriptions": "Prescriptions",
+  "/dashboard/medicines": "Medicines Directory",
+  "/dashboard/blood-bank": "Blood Bank & Donors",
+  "/dashboard/reminders": "Dose Reminders",
+  "/dashboard/symptoms": "Symptom Triage",
+  "/dashboard/queue": "Emergency Queue",
+  "/dashboard/profile": "Patient Profile",
+  "/dashboard/settings": "Account Settings",
+};
+
 export function DashboardHeader() {
+  const [mounted, setMounted] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
   const [readIds, setReadIds] = useState<Record<string, boolean>>({});
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
   const { user, token, isAuthenticated, logout } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setShowSearchResults(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   useEffect(() => {
     setShowMobileMenu(false);
@@ -76,9 +113,15 @@ export function DashboardHeader() {
     let cancelled = false;
     const loadAlerts = async () => {
       const [emgRes, apptRes, remRes] = await Promise.all([
-        apiFetch<{ emergencies?: Emergency[] }>("/api/emergency?patientId=me", { suppressAuthRedirect: true }),
-        apiFetch<{ appointments?: Appointment[] }>("/api/appointments", { suppressAuthRedirect: true }),
-        apiFetch<{ reminders?: Reminder[] }>("/api/reminders", { suppressAuthRedirect: true }),
+        apiFetch<{ emergencies?: Emergency[] }>("/api/emergency?patientId=me", {
+          suppressAuthRedirect: true,
+        }),
+        apiFetch<{ appointments?: Appointment[] }>("/api/appointments", {
+          suppressAuthRedirect: true,
+        }),
+        apiFetch<{ reminders?: Reminder[] }>("/api/reminders", {
+          suppressAuthRedirect: true,
+        }),
       ]);
 
       if (cancelled) return;
@@ -93,7 +136,9 @@ export function DashboardHeader() {
           type: "emergency",
           title: `Active SOS #${activeEmg.id}: ${activeEmg.status.replaceAll("_", " ")}`,
           message: activeEmg.assignedAmbulanceId
-            ? `Ambulance ${activeEmg.assignedAmbulanceId} dispatched${activeEmg.estimatedArrival ? ` • ETA ${activeEmg.estimatedArrival} min` : ""}`
+            ? `Ambulance ${activeEmg.assignedAmbulanceId} dispatched${
+                activeEmg.estimatedArrival ? ` • ETA ${activeEmg.estimatedArrival} min` : ""
+              }`
             : "Awaiting medical staff dispatch approval",
           href: "/emergency",
           isRead: false,
@@ -142,12 +187,19 @@ export function DashboardHeader() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     return NAV_ITEMS.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) || item.keywords.includes(q)
+      (item) => item.label.toLowerCase().includes(q) || item.keywords.includes(q)
     ).slice(0, 6);
   }, [searchQuery]);
 
   const unreadCount = notifications.filter((n) => !readIds[n.id] && !n.isRead).length;
+  const pageTitle = ROUTE_TITLES[pathname] || "Patient Portal";
+  const formattedDate = mounted
+    ? new Date().toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : "";
 
   const markAllRead = () => {
     const next: Record<string, boolean> = {};
@@ -176,7 +228,7 @@ export function DashboardHeader() {
       case "appointment":
         return Calendar;
       case "reminder":
-        return Pill;
+        return BellRing;
       default:
         return Bell;
     }
@@ -191,33 +243,32 @@ export function DashboardHeader() {
               type="button"
               onClick={() => setShowMobileMenu((prev) => !prev)}
               aria-label={showMobileMenu ? "Close navigation menu" : "Open navigation menu"}
-              className="lg:hidden p-2 hover:bg-white/5 rounded-xl transition-colors cursor-pointer"
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border hover:bg-accent transition-colors cursor-pointer shrink-0"
             >
-              {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {showMobileMenu ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <div className="hidden md:block truncate">
-              <h1 className="text-base font-semibold truncate">
-                Welcome back, {user?.name?.split(" ")[0] || "Patient"}
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold tracking-tight truncate">
+                {pageTitle}
               </h1>
-              <p className="text-xs text-muted-foreground">
-                {new Date().toLocaleDateString("en-US", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </p>
+              {formattedDate && (
+                <p className="hidden sm:block text-xs text-muted-foreground truncate">
+                  {mounted && user?.name ? `${user.name} • ` : ""}
+                  {formattedDate}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="hidden sm:block relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="hidden md:block relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
               <Input
+                ref={searchInputRef}
                 type="search"
                 aria-label="Quick search portal"
-                placeholder="Jump to hospitals, Rx, blood bank..."
+                placeholder="Jump to hospitals, Rx, blood..."
                 value={searchQuery}
                 onFocus={() => setShowSearchResults(true)}
                 onBlur={() => setTimeout(() => setShowSearchResults(false), 180)}
@@ -232,12 +283,16 @@ export function DashboardHeader() {
                     setShowSearchResults(false);
                   } else if (e.key === "Escape") {
                     setShowSearchResults(false);
+                    searchInputRef.current?.blur();
                   }
                 }}
-                className="w-56 lg:w-64 pl-9 h-9 rounded-xl bg-secondary/50 border-white/10 text-sm"
+                className="w-56 lg:w-64 pl-8 pr-12 h-9 rounded-lg text-xs"
               />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-secondary border border-border font-mono text-[10px] text-muted-foreground">
+                ⌘K
+              </kbd>
               {showSearchResults && searchResults.length > 0 && (
-                <div className="absolute left-0 right-0 top-11 glass-card p-1.5 shadow-xl z-50">
+                <div className="absolute left-0 right-0 top-11 bg-popover border border-border rounded-xl p-1.5 shadow-xl z-50">
                   {searchResults.map((item) => (
                     <button
                       key={item.href}
@@ -247,9 +302,9 @@ export function DashboardHeader() {
                         setSearchQuery("");
                         setShowSearchResults(false);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-sm hover:bg-white/5 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs hover:bg-accent transition-colors cursor-pointer"
                     >
-                      <item.icon className="w-4 h-4 text-red-400 shrink-0" />
+                      <item.icon className="w-3.5 h-3.5 text-red-400 shrink-0" />
                       <span className="truncate font-medium">{item.label}</span>
                     </button>
                   ))}
@@ -260,9 +315,9 @@ export function DashboardHeader() {
             <Link href="/emergency">
               <Button
                 size="sm"
-                className="rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white gap-2"
+                className="h-9 rounded-lg bg-red-600 hover:bg-red-500 text-white gap-1.5 shadow-sm shadow-red-600/20"
               >
-                <AlertTriangle className="w-4 h-4" />
+                <AlertTriangle className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">SOS</span>
               </Button>
             </Link>
@@ -274,9 +329,9 @@ export function DashboardHeader() {
                 type="button"
                 aria-label="Open notifications"
                 onClick={() => setShowNotifications((prev) => !prev)}
-                className="relative p-2 hover:bg-white/5 rounded-xl transition-colors cursor-pointer"
+                className="relative h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border bg-background/60 hover:bg-accent transition-colors cursor-pointer"
               >
-                <Bell className="w-5 h-5" />
+                <Bell className="w-4 h-4 text-muted-foreground" />
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
                 )}
@@ -285,25 +340,28 @@ export function DashboardHeader() {
               <AnimatePresence>
                 {showNotifications && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                    className="absolute right-0 top-12 w-80 glass-card p-4 max-h-96 overflow-y-auto shadow-xl z-50"
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-11 w-80 bg-popover border border-border rounded-xl p-4 max-h-96 overflow-y-auto shadow-2xl z-50"
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="font-semibold text-sm">Live Alerts</h3>
+                    <div className="flex items-center justify-between mb-3 pb-2 border-b border-border">
+                      <h3 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">
+                        Live Alerts
+                      </h3>
                       {notifications.length > 0 && (
                         <button
                           type="button"
                           onClick={markAllRead}
-                          className="text-xs text-red-400 hover:text-red-300 cursor-pointer"
+                          className="text-xs text-red-400 hover:text-red-300 cursor-pointer font-medium"
                         >
                           Mark all read
                         </button>
                       )}
                     </div>
                     {notifications.length === 0 ? (
-                      <p className="text-xs text-muted-foreground py-4 text-center">
+                      <p className="text-xs text-muted-foreground py-6 text-center">
                         {token
                           ? "All caught up — no pending alerts."
                           : "Sign in to view live appointment and SOS alerts."}
@@ -322,8 +380,10 @@ export function DashboardHeader() {
                                 setShowNotifications(false);
                               }}
                               className={cn(
-                                "block p-3 rounded-xl transition-colors",
-                                isRead ? "bg-white/5 hover:bg-white/10" : "bg-red-500/10 hover:bg-red-500/15"
+                                "block p-3 rounded-lg border transition-colors",
+                                isRead
+                                  ? "bg-secondary/40 border-border hover:bg-secondary/80"
+                                  : "bg-red-500/[0.07] border-red-500/20 hover:bg-red-500/15"
                               )}
                             >
                               <div className="flex gap-3">
@@ -331,17 +391,19 @@ export function DashboardHeader() {
                                   className={cn(
                                     "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
                                     notification.type === "emergency"
-                                      ? "bg-red-500/20 text-red-400"
+                                      ? "bg-red-500/15 text-red-400"
                                       : notification.type === "appointment"
-                                      ? "bg-blue-500/20 text-blue-400"
-                                      : "bg-emerald-500/20 text-emerald-400"
+                                      ? "bg-blue-500/15 text-blue-400"
+                                      : "bg-emerald-500/15 text-emerald-400"
                                   )}
                                 >
                                   <Icon className="w-4 h-4" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate">{notification.title}</p>
-                                  <p className="text-xs text-muted-foreground line-clamp-2">
+                                  <p className="text-xs font-semibold truncate">
+                                    {notification.title}
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
                                     {notification.message}
                                   </p>
                                 </div>
@@ -356,29 +418,20 @@ export function DashboardHeader() {
               </AnimatePresence>
             </div>
 
-            <div className="hidden sm:flex items-center gap-3 pl-2.5 border-l border-border">
-              <div
-                className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold text-sm"
-                title={user?.name || "Patient"}
-              >
-                {user?.name?.charAt(0)?.toUpperCase() || "P"}
-              </div>
-            </div>
-
-            {isAuthenticated && user ? (
+            {mounted && isAuthenticated && user ? (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={handleSignOut}
-                className="rounded-xl gap-1.5 border-red-500/30 text-red-400 hover:bg-red-500/10"
+                className="h-9 rounded-lg gap-1.5 border-border hover:border-red-500/30 hover:text-red-400"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Sign Out</span>
               </Button>
             ) : (
               <Link href="/login">
-                <Button size="sm" variant="outline" className="rounded-xl gap-1.5">
-                  <LogIn className="w-4 h-4" />
+                <Button size="sm" variant="outline" className="h-9 rounded-lg gap-1.5">
+                  <LogIn className="w-3.5 h-3.5" />
                   <span className="hidden md:inline">Sign In</span>
                 </Button>
               </Link>
@@ -393,23 +446,23 @@ export function DashboardHeader() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 lg:hidden bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-xs"
             onClick={() => setShowMobileMenu(false)}
           >
             <motion.aside
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
-              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              transition={{ type: "spring", damping: 30, stiffness: 320 }}
               onClick={(e) => e.stopPropagation()}
               className="w-72 h-full bg-sidebar border-r border-sidebar-border flex flex-col p-4"
             >
               <div className="flex items-center justify-between pb-4 border-b border-sidebar-border">
                 <Link href="/" className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 bg-gradient-to-br from-red-500 to-red-700 rounded-xl flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center">
                     <Heart className="w-4 h-4 text-white" fill="currentColor" />
                   </div>
-                  <span className="font-bold">
+                  <span className="font-bold text-sm">
                     Med<span className="text-red-500">Emergency</span>
                   </span>
                 </Link>
@@ -417,7 +470,7 @@ export function DashboardHeader() {
                   type="button"
                   onClick={() => setShowMobileMenu(false)}
                   aria-label="Close mobile menu"
-                  className="p-2 rounded-lg hover:bg-white/5"
+                  className="p-2 rounded-lg hover:bg-accent"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -431,10 +484,10 @@ export function DashboardHeader() {
                       key={item.href}
                       href={item.href}
                       className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
+                        "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                         active
-                          ? "bg-red-500/10 text-red-400"
-                          : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                          ? "bg-accent text-foreground"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                       )}
                     >
                       <item.icon className="w-4 h-4 shrink-0" />
@@ -444,12 +497,12 @@ export function DashboardHeader() {
                 })}
               </nav>
 
-              {isAuthenticated && user && (
+              {mounted && isAuthenticated && user && (
                 <div className="pt-3 border-t border-sidebar-border">
                   <Button
                     variant="outline"
                     onClick={handleSignOut}
-                    className="w-full rounded-xl gap-2 border-red-500/30 text-red-400"
+                    className="w-full rounded-lg gap-2 border-red-500/30 text-red-400"
                   >
                     <LogOut className="w-4 h-4" />
                     Sign Out ({user.name?.split(" ")[0]})
