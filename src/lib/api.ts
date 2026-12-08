@@ -43,7 +43,7 @@ export async function apiFetch<T = Record<string, any>>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(url, { ...rest, headers });
+  const response = await fetch(url, { credentials: "include", ...rest, headers });
   let data: any = {};
   try {
     data = await response.json();
@@ -55,15 +55,22 @@ export async function apiFetch<T = Record<string, any>>(
     const hadSession = Boolean(state.token || state.isAuthenticated);
     if (hadSession) {
       state.logout();
+      fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
       const now = Date.now();
       if (now - lastExpiryRedirectAt > 3000) {
         lastExpiryRedirectAt = now;
         toast.error("Your session has expired. Please sign in again.");
         if (typeof window !== "undefined") {
-          const isStaffPath = window.location.pathname.startsWith("/staff");
-          const loginPath = isStaffPath ? "/staff/login" : "/login";
-          if (window.location.pathname !== loginPath) {
-            window.location.href = loginPath;
+          const currentPath = window.location.pathname;
+          const isAdminPath = currentPath.startsWith("/admin");
+          const isStaffPath = currentPath.startsWith("/staff");
+          const loginPath = isAdminPath
+            ? `/staff/login?next=${encodeURIComponent(currentPath)}`
+            : isStaffPath
+            ? `/staff/login?next=${encodeURIComponent(currentPath)}`
+            : `/login?next=${encodeURIComponent(currentPath)}`;
+          if (!currentPath.startsWith("/staff/login") && currentPath !== "/login") {
+            window.location.assign(loginPath);
           }
         }
       }

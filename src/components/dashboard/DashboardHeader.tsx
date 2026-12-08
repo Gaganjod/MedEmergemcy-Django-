@@ -29,11 +29,11 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import type { Appointment, Emergency, PortalNotification, Reminder } from "@/lib/types";
-import { toast } from "sonner";
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Overview", href: "/dashboard", keywords: "home overview vitals" },
@@ -78,7 +78,7 @@ export function DashboardHeader() {
   const [readIds, setReadIds] = useState<Record<string, boolean>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { user, token, isAuthenticated, logout } = useAuthStore();
+  const { user, token, isAuthenticated } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -209,16 +209,12 @@ export function DashboardHeader() {
     setReadIds(next);
   };
 
-  const handleSignOut = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore network failure during client logout
-    }
-    logout();
+  const handleSignOut = () => {
     setShowMobileMenu(false);
-    toast.success("Signed out cleanly");
-    router.push("/login");
+    return performLogout({
+      redirectTo: "/login",
+      toastMessage: "Signed out of Patient Portal",
+    });
   };
 
   const getNotificationIcon = (type: PortalNotification["type"]) => {

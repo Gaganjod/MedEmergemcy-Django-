@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +34,6 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
   const login = useAuthStore((state) => state.login);
 
   const passwordsMatch = !confirmPassword || password === confirmPassword;
@@ -59,6 +57,7 @@ export default function RegisterPage() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email, password, name, role: "patient", phone }),
       });
 
@@ -67,13 +66,13 @@ export default function RegisterPage() {
       if (response.ok && data.user && data.token) {
         login({ ...data.user, role: "patient", activePortal: "patient" }, data.token);
         toast.success("Account created cleanly.");
-        router.push("/dashboard");
+        window.location.assign("/dashboard");
       } else {
         toast.error(data.error || "Registration failed");
+        setIsLoading(false);
       }
     } catch {
       toast.error("Registration failed. Please try again.");
-    } finally {
       setIsLoading(false);
     }
   };

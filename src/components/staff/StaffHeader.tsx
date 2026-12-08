@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import {
   ShieldCheck,
@@ -21,7 +22,6 @@ import {
   X,
   Stethoscope,
 } from "lucide-react";
-import { toast } from "sonner";
 
 const staffMenuItems = [
   { icon: LayoutDashboard, label: "Command Center", href: "/staff" },
@@ -33,25 +33,20 @@ const staffMenuItems = [
 ];
 
 export function StaffHeader() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
     setShowMobileMenu(false);
   }, [pathname]);
 
-  const handleSignOut = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore offline logout
-    }
-    logout();
+  const handleSignOut = () => {
     setShowMobileMenu(false);
-    toast.success("Signed out of Medical Staff Portal");
-    router.push("/staff/login");
+    return performLogout({
+      redirectTo: "/staff/login",
+      toastMessage: "Signed out of Medical Staff Portal",
+    });
   };
 
   return (
@@ -84,6 +79,14 @@ export function StaffHeader() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               LIVE • 5s
             </span>
+            {user?.role === "admin" && (
+              <Link href="/admin" className="hidden md:inline-flex">
+                <Button size="sm" variant="secondary" className="h-9 rounded-lg gap-1.5 text-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                  Admin Workspace
+                </Button>
+              </Link>
+            )}
             <ThemeToggle />
             <Button
               size="sm"
@@ -155,8 +158,31 @@ export function StaffHeader() {
                 })}
               </nav>
 
-              <div className="pt-3 border-t border-sidebar-border">
+              <div className="pt-3 border-t border-sidebar-border space-y-2">
+                {user?.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-primary bg-secondary border border-border"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Open Admin Workspace</span>
+                  </Link>
+                )}
+                {user && (
+                  <div className="p-2.5 rounded-lg bg-emerald-500/[0.07] border border-emerald-500/20 flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-md bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 font-semibold text-xs shrink-0">
+                      {user.name?.charAt(0)?.toUpperCase() || "S"}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate">{user.name}</p>
+                      <p className="font-mono text-[10px] uppercase text-emerald-400 truncate">
+                        {user.role}
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <Button
+                  type="button"
                   variant="outline"
                   onClick={handleSignOut}
                   className="w-full rounded-lg gap-2 border-red-500/30 text-red-400"

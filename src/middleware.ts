@@ -24,6 +24,10 @@ export function middleware(request: NextRequest) {
   const authCookie = request.cookies.get("med_auth_token")?.value;
   const portalCookie = request.cookies.get("med_portal")?.value;
 
+  if (pathname === "/admin/login" || pathname === "/admin/login/") {
+    return NextResponse.redirect(new URL("/staff/login?next=/admin", request.url));
+  }
+
   if (pathname.startsWith("/admin")) {
     if (!authCookie || portalCookie !== "staff") {
       const url = new URL("/staff/login", request.url);

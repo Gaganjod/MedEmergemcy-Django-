@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
+import AuthSessionSync from "@/components/AuthSessionSync";
 
 export const metadata = {
   title: {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="antialiased bg-background text-foreground font-sans">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+          <AuthSessionSync />
           {children}
           <Toaster position="bottom-right" richColors closeButton duration={3200} visibleToasts={3} />
         </ThemeProvider>

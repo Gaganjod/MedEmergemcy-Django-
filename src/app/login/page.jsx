@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,8 +18,11 @@ import {
   CalendarCheck,
   ShieldCheck,
   AlertTriangle,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { toast } from "sonner";
 
 const capabilities = [
@@ -40,10 +43,15 @@ function PatientLoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showSeededRef, setShowSeededRef] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const searchParams = useSearchParams();
-  const login = useAuthStore((state) => state.login);
+  const { user, isAuthenticated, token, login } = useAuthStore();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -52,6 +60,7 @@ function PatientLoginForm() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           email,
           password,
@@ -64,16 +73,19 @@ function PatientLoginForm() {
       if (response.ok && data.user && data.token) {
         login({ ...data.user, role: "patient", activePortal: "patient" }, data.token);
         toast.success(`Welcome back, ${data.user.name}.`);
-        router.push(safeNextPath(searchParams.get("next"), "/dashboard"));
+        const target = safeNextPath(searchParams.get("next"), "/dashboard");
+        window.location.assign(target);
       } else {
         toast.error(data.error || "Invalid email or password");
+        setIsLoading(false);
       }
     } catch {
       toast.error("Unable to reach authentication server. Please try again.");
-    } finally {
       setIsLoading(false);
     }
   };
+
+  const activeSession = Boolean(mounted && isAuthenticated && user && token);
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -153,8 +165,43 @@ function PatientLoginForm() {
           </div>
         </div>
 
-        <div className="w-full max-w-[400px] mx-auto py-10">
-          <div className="mb-7">
+        <div className="w-full max-w-[400px] mx-auto py-8 space-y-6">
+          {activeSession && (
+            <div className="p-4 rounded-xl bg-secondary border border-border space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono uppercase tracking-wider text-primary text-[10px]">
+                    Active Session
+                  </p>
+                  <p className="font-semibold text-sm text-foreground mt-0.5">
+                    {user.name}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    performLogout({
+                      redirectTo: "/login",
+                      toastMessage: "Signed out cleanly",
+                    })
+                  }
+                  className="h-8 text-xs text-red-700 dark:text-red-400 gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </Button>
+              </div>
+              <Link href="/dashboard">
+                <Button size="sm" className="h-8 rounded-md text-xs">
+                  Continue to Patient Dashboard
+                </Button>
+              </Link>
+            </div>
+          )}
+
+          <div>
             <p className="font-mono text-[11px] uppercase tracking-widest text-primary mb-2">
               Patient Sign In
             </p>
@@ -228,14 +275,47 @@ function PatientLoginForm() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-lg border border-border bg-secondary/40 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowSeededRef((prev) => !prev)}
+              className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <span>Seeded Patient Account</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${showSeededRef ? "rotate-180" : ""}`}
+              />
+            </button>
+            {showSeededRef && (
+              <div className="px-4 pb-3 pt-1 border-t border-border flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="font-semibold text-foreground">John Patient</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">patient@demo.com / demo123</p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px]"
+                  onClick={() => {
+                    setEmail("patient@demo.com");
+                    setPassword("demo123");
+                  }}
+                >
+                  Fill Patient
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <p className="text-center text-sm text-muted-foreground">
             New to MedEmergency?{" "}
             <Link href="/register" className="text-foreground font-semibold hover:text-primary transition-colors">
               Create patient account
             </Link>
           </p>
 
-          <div className="mt-6 p-4 rounded-lg bg-secondary border border-border flex items-center justify-between gap-3 text-xs">
+          <div className="p-4 rounded-lg bg-secondary border border-border flex items-center justify-between gap-3 text-xs">
             <div>
               <p className="font-semibold text-foreground">Hospital Staff or Administrator?</p>
               <p className="text-muted-foreground mt-0.5">Use the dedicated clinical portal</p>

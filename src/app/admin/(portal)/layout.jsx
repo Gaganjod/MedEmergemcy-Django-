@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ShieldAlert, Loader2 } from "lucide-react";
+import { ShieldAlert, Loader2, LogOut } from "lucide-react";
 import { AdminSidebar, AdminHeader } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 
 export default function AdminPortalLayout({ children }) {
   const { user, isAuthenticated, token } = useAuthStore();
@@ -54,6 +55,22 @@ export default function AdminPortalLayout({ children }) {
                 Sign In as Administrator
               </Button>
             </Link>
+            {isAuthenticated && user && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  performLogout({
+                    redirectTo: "/staff/login?next=/admin",
+                    toastMessage: "Signed out cleanly. Sign in with administrator credentials.",
+                  })
+                }
+                className="w-full h-11 rounded-lg gap-2 text-red-700 dark:text-red-400"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out &amp; Switch Account
+              </Button>
+            )}
             <Link href="/">
               <Button variant="outline" className="w-full h-11 rounded-lg">
                 Return Home

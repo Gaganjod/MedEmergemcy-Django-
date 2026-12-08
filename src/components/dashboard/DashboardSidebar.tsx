@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   HeartPulse,
   LayoutDashboard,
@@ -23,6 +23,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const menuSections = [
@@ -61,8 +62,7 @@ const bottomItems = [
 
 export function DashboardSidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -79,15 +79,11 @@ export function DashboardSidebar() {
     mounted && user && user.activePortal !== "patient" && user.role === "admin"
   );
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore network errors during client logout
-    }
-    logout();
-    router.push("/login");
-  };
+  const handleLogout = () =>
+    performLogout({
+      redirectTo: "/login",
+      toastMessage: "Signed out of Patient Portal",
+    });
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">

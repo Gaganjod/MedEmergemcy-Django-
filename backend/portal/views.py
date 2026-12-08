@@ -26,6 +26,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .authentication import (
+    AUTH_COOKIE_NAME,
+    PORTAL_COOKIE_NAME,
     attach_auth_cookies,
     clear_auth_cookies,
     create_emergency_access_token,
@@ -682,26 +684,35 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        if not user.is_active:
+            return Response(
+                {"error": "This account is deactivated. Contact your system administrator."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if portal == "staff" and not is_authorized_medical_staff(user):
             return Response(
                 {"error": "Access denied: Use Patient Portal Login for patient accounts."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        effective_portal = portal or (
+            "staff" if user.role in {"doctor", "hospital", "admin"} else "patient"
+        )
         django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        if portal:
-            request.session["active_portal"] = portal
-            user._token_portal = portal
-        log_auth_event("login", user.email, user.id, "patient" if portal == "patient" else user.role)
-        token = create_jwt_token(user, portal=portal or None)
+        request.session["active_portal"] = effective_portal
+        user._token_portal = effective_portal
+        log_auth_event("login", user.email, user.id, "patient" if effective_portal == "patient" else user.role)
+        token = create_jwt_token(user, portal=effective_portal)
         resp = Response(
             {
                 "user": serialize_user_profile(user),
                 "token": token,
+                "portal": effective_portal,
                 "message": "Login successful",
             }
         )
-        return attach_auth_cookies(resp, user, token, portal=portal or None)
+        return attach_auth_cookies(resp, user, token, portal=effective_portal, request=request)
 
 
 class RegisterView(APIView):
@@ -759,17 +770,20 @@ class RegisterView(APIView):
             seed_user_starter_data(user)
 
         django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        effective_portal = "patient" if role == "patient" else "staff"
+        request.session["active_portal"] = effective_portal
         log_auth_event("register", user.email, user.id, user.role)
-        token = create_jwt_token(user, portal="patient" if role == "patient" else None)
+        token = create_jwt_token(user, portal=effective_portal)
         resp = Response(
             {
                 "user": serialize_user_profile(user),
                 "token": token,
+                "portal": effective_portal,
                 "message": "Registration successful",
             },
             status=status.HTTP_201_CREATED,
         )
-        return attach_auth_cookies(resp, user, token, portal="patient" if role == "patient" else None)
+        return attach_auth_cookies(resp, user, token, portal=effective_portal, request=request)
 
 
 class LogoutView(APIView):
@@ -779,7 +793,52 @@ class LogoutView(APIView):
             log_auth_event("logout", getattr(user, "email", ""), getattr(user, "id", None), getattr(user, "role", ""))
         django_logout(request)
         resp = Response({"success": True, "message": "Signed out successfully"})
-        return clear_auth_cookies(resp)
+        return clear_auth_cookies(resp, request=request)
+
+
+class AuthMeView(APIView):
+    """Verify current JWT / cookie session and synchronize portal cookies."""
+
+    def get(self, request):
+        user = get_user_from_request(request)
+        if not user and getattr(request, "user", None) and request.user.is_authenticated and request.user.is_active:
+            user = request.user
+            session_portal = request.session.get("active_portal")
+            if session_portal in {"patient", "staff"}:
+                user._token_portal = session_portal
+
+        if not user or not user.is_active:
+            resp = Response({"authenticated": False, "user": None, "portal": None})
+            return clear_auth_cookies(resp, request=request)
+
+        token_portal = getattr(user, "_token_portal", None)
+        effective_portal = (
+            token_portal
+            if token_portal in {"patient", "staff"}
+            else ("staff" if user.role in {"doctor", "hospital", "admin"} else "patient")
+        )
+        if effective_portal == "staff" and not is_authorized_medical_staff(user):
+            resp = Response({"authenticated": False, "user": None, "portal": None})
+            return clear_auth_cookies(resp, request=request)
+
+        auth_header = request.headers.get("Authorization") or request.META.get("HTTP_AUTHORIZATION", "")
+        header_token = auth_header.split(" ", 1)[1].strip() if auth_header.startswith("Bearer ") else ""
+        cookie_token = (request.COOKIES.get(AUTH_COOKIE_NAME) or "").strip()
+        active_token = header_token or cookie_token or create_jwt_token(user, portal=effective_portal)
+
+        resp = Response(
+            {
+                "authenticated": True,
+                "user": serialize_user_profile(user),
+                "portal": effective_portal,
+                "token": active_token,
+            }
+        )
+        if cookie_token != active_token or request.COOKIES.get(PORTAL_COOKIE_NAME) != effective_portal:
+            attach_auth_cookies(resp, user, active_token, portal=effective_portal, request=request)
+        else:
+            resp["Cache-Control"] = "no-store"
+        return resp
 
 
 class ForgotPasswordView(APIView):

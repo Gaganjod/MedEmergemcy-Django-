@@ -4,8 +4,20 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Menu, X, AlertTriangle, HeartPulse, Phone } from "lucide-react";
+import {
+  Menu,
+  X,
+  AlertTriangle,
+  HeartPulse,
+  Phone,
+  LogOut,
+  ShieldCheck,
+  Stethoscope,
+  LayoutDashboard,
+} from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useAuthStore } from "@/lib/store";
+import { getDefaultPortalPath, isAdminSession, isStaffSession, performLogout } from "@/lib/auth";
 
 const navLinks = [
   { name: "Emergency SOS", href: "/emergency" },
@@ -19,7 +31,13 @@ const navLinks = [
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
+  const { user, isAuthenticated, token } = useAuthStore();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 8);
@@ -30,6 +48,23 @@ export function Navbar() {
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
+
+  const signedIn = Boolean(mounted && isAuthenticated && user && token);
+  const portalHref = getDefaultPortalPath(user);
+  const isAdmin = isAdminSession(user);
+  const isStaff = isStaffSession(user);
+  const PortalIcon = isAdmin ? ShieldCheck : isStaff ? Stethoscope : LayoutDashboard;
+  const portalLabel = isAdmin
+    ? "Admin Console"
+    : isStaff
+    ? "Staff Console"
+    : "Patient Portal";
+
+  const handleSignOut = () =>
+    performLogout({
+      redirectTo: isStaff ? "/staff/login" : "/login",
+      toastMessage: "Signed out of MedEmergency",
+    });
 
   return (
     <header
@@ -76,20 +111,43 @@ export function Navbar() {
 
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             <ThemeToggle />
-            <Link href="/staff/login">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground rounded-lg"
-              >
-                Staff &amp; Admin
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button variant="outline" size="sm" className="text-xs font-medium rounded-lg">
-                Patient Sign In
-              </Button>
-            </Link>
+            {signedIn ? (
+              <>
+                <Link href={portalHref}>
+                  <Button variant="outline" size="sm" className="text-xs font-medium rounded-lg gap-1.5">
+                    <PortalIcon className="w-3.5 h-3.5 text-primary" />
+                    {portalLabel}
+                  </Button>
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleSignOut}
+                  className="text-xs font-medium text-muted-foreground hover:text-red-700 dark:hover:text-red-400 rounded-lg gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link href="/staff/login">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs font-medium text-muted-foreground hover:text-foreground rounded-lg"
+                  >
+                    Staff &amp; Admin
+                  </Button>
+                </Link>
+                <Link href="/login">
+                  <Button variant="outline" size="sm" className="text-xs font-medium rounded-lg">
+                    Patient Sign In
+                  </Button>
+                </Link>
+              </>
+            )}
             <Link href="/emergency">
               <Button
                 size="sm"
@@ -138,16 +196,38 @@ export function Navbar() {
             </div>
 
             <div className="pt-3 border-t border-border grid grid-cols-2 gap-2.5">
-              <Link href="/login">
-                <Button variant="outline" className="w-full rounded-lg">
-                  Patient Sign In
-                </Button>
-              </Link>
-              <Link href="/staff/login">
-                <Button variant="outline" className="w-full rounded-lg">
-                  Staff &amp; Admin
-                </Button>
-              </Link>
+              {signedIn ? (
+                <>
+                  <Link href={portalHref}>
+                    <Button variant="outline" className="w-full rounded-lg gap-1.5">
+                      <PortalIcon className="w-3.5 h-3.5" />
+                      {portalLabel}
+                    </Button>
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSignOut}
+                    className="w-full rounded-lg gap-1.5 text-red-700 dark:text-red-400"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Link href="/login">
+                    <Button variant="outline" className="w-full rounded-lg">
+                      Patient Sign In
+                    </Button>
+                  </Link>
+                  <Link href="/staff/login">
+                    <Button variant="outline" className="w-full rounded-lg">
+                      Staff &amp; Admin
+                    </Button>
+                  </Link>
+                </>
+              )}
               <a href="tel:108" className="col-span-2">
                 <Button variant="secondary" className="w-full rounded-lg gap-2">
                   <Phone className="w-4 h-4 text-red-600" />

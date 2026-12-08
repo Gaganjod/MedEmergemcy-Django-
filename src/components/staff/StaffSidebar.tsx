@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Stethoscope,
   LayoutDashboard,
@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const staffSections = [
@@ -38,18 +39,13 @@ const staffSections = [
 
 export function StaffSidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore offline logout
-    }
-    logout();
-    router.push("/staff/login");
-  };
+  const handleLogout = () =>
+    performLogout({
+      redirectTo: "/staff/login",
+      toastMessage: "Signed out of Medical Staff Portal",
+    });
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">

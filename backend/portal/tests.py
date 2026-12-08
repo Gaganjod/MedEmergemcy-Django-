@@ -1,5 +1,7 @@
 """Comprehensive API test suite for Django Medical Emergency Portal (TC-01 to TC-10)."""
 
+import json
+
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -1226,3 +1228,91 @@ class SyllabusUnitsMVTTests(TestCase):
         )
         self.assertEqual(new_staff.status_code, 201)
         self.assertEqual(new_staff.json()["user"]["role"], "hospital")
+
+    def test_auth_me_session_sync_portal_isolation_and_logout(self):
+        admin_user = User.objects.create_user(
+            email="portal_admin@test.com",
+            name="Portal Admin",
+            password="password123",
+            role="admin",
+            is_staff=True,
+            is_superuser=True,
+        )
+        doctor_user = User.objects.create_user(
+            email="portal_doc@test.com",
+            name="Portal Doctor",
+            password="password123",
+            role="doctor",
+            is_staff=True,
+        )
+        patient_user = User.objects.create_user(
+            email="portal_pat@test.com",
+            name="Portal Patient",
+            password="password123",
+            role="patient",
+        )
+        inactive_user = User.objects.create_user(
+            email="inactive_staff@test.com",
+            name="Inactive Staff",
+            password="password123",
+            role="hospital",
+            is_staff=True,
+            is_active=False,
+        )
+
+        # Anonymous /api/auth/me returns authenticated=False
+        anon_me = self.client.get("/api/auth/me")
+        self.assertEqual(anon_me.status_code, 200)
+        self.assertFalse(anon_me.json()["authenticated"])
+
+        # Inactive user cannot sign in
+        inactive_resp = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": inactive_user.email, "password": "password123", "portal": "staff"}),
+            content_type="application/json",
+        )
+        self.assertEqual(inactive_resp.status_code, 403)
+
+        # Patient cannot sign into staff portal
+        pat_staff_login = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": patient_user.email, "password": "password123", "portal": "staff"}),
+            content_type="application/json",
+        )
+        self.assertEqual(pat_staff_login.status_code, 403)
+
+        # Admin & Doctor login with portal='staff' sets med_portal='staff' cookie and verifies via /api/auth/me
+        adm_client = self.client_class()
+        adm_login = adm_client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": admin_user.email, "password": "password123", "portal": "staff"}),
+            content_type="application/json",
+        )
+        self.assertEqual(adm_login.status_code, 200)
+        self.assertEqual(adm_login.json()["portal"], "staff")
+        self.assertEqual(adm_login.json()["user"]["role"], "admin")
+        self.assertEqual(adm_client.cookies["med_portal"].value, "staff")
+
+        adm_me = adm_client.get("/api/auth/me")
+        self.assertEqual(adm_me.status_code, 200)
+        self.assertTrue(adm_me.json()["authenticated"])
+        self.assertEqual(adm_me.json()["user"]["role"], "admin")
+
+        # Bearer-only header triggers /api/auth/me cookie synchronization
+        from .authentication import create_jwt_token
+
+        doc_token = create_jwt_token(doctor_user, portal="staff")
+        bearer_client = self.client_class()
+        sync_res = bearer_client.get("/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {doc_token}")
+        self.assertEqual(sync_res.status_code, 200)
+        self.assertTrue(sync_res.json()["authenticated"])
+        self.assertEqual(bearer_client.cookies["med_auth_token"].value, doc_token)
+        self.assertEqual(bearer_client.cookies["med_portal"].value, "staff")
+
+        # Logout clears both med_auth_token and med_portal and /api/auth/me returns unauthenticated
+        out_res = adm_client.post("/api/auth/logout")
+        self.assertEqual(out_res.status_code, 200)
+        self.assertEqual(adm_client.cookies["med_auth_token"].value, "")
+        self.assertEqual(adm_client.cookies["med_portal"].value, "")
+        after_out = adm_client.get("/api/auth/me")
+        self.assertFalse(after_out.json()["authenticated"])

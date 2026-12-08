@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,11 +17,18 @@ import {
   Ambulance,
   CalendarCheck,
   BedDouble,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
+import {
+  STAFF_ROLES,
+  getDefaultPortalPath,
+  isAdminSession,
+  isStaffSession,
+  performLogout,
+} from "@/lib/auth";
 import { toast } from "sonner";
-
-const STAFF_ROLES = ["doctor", "hospital", "admin"];
 
 const staffCapabilities = [
   { icon: Ambulance, label: "Review SOS requests and assign ambulance units" },
@@ -32,8 +39,11 @@ const staffCapabilities = [
 
 function safeStaffTarget(raw, role) {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
+    if (raw === "/admin/login" || raw === "/admin/login/") {
+      return role === "admin" ? "/admin" : "/staff";
+    }
     if (raw.startsWith("/admin") && role === "admin") return raw;
-    if (raw.startsWith("/staff")) return raw;
+    if (raw.startsWith("/staff") && !raw.startsWith("/staff/login")) return raw;
   }
   return role === "admin" ? "/admin" : "/staff";
 }
@@ -42,10 +52,15 @@ function StaffLoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showSeededRef, setShowSeededRef] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const searchParams = useSearchParams();
-  const login = useAuthStore((state) => state.login);
+  const { user, isAuthenticated, token, login } = useAuthStore();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,6 +69,7 @@ function StaffLoginForm() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           email,
           password,
@@ -69,21 +85,25 @@ function StaffLoginForm() {
       }
 
       if (!STAFF_ROLES.includes(data.user.role)) {
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
         toast.error("Access denied: Use Patient Portal Login for patient accounts.");
         setIsLoading(false);
         return;
       }
 
-      login({ ...data.user, activePortal: data.user.activePortal || "staff" }, data.token);
+      login({ ...data.user, activePortal: data.portal || "staff" }, data.token);
       toast.success(`Signed in as ${data.user.name}.`);
-      router.push(safeStaffTarget(searchParams.get("next"), data.user.role));
+      const target = safeStaffTarget(searchParams.get("next"), data.user.role);
+      window.location.assign(target);
     } catch {
       toast.error("Unable to reach authentication server. Please try again.");
-    } finally {
       setIsLoading(false);
     }
   };
+
+  const activeSession = Boolean(mounted && isAuthenticated && user && token);
+  const staffSignedIn = isStaffSession(user);
+  const adminSignedIn = isAdminSession(user);
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -105,7 +125,7 @@ function StaffLoginForm() {
           </Link>
         </div>
 
-        <div className="space-y-8 max-w-md">
+        <div className="space-y-7 max-w-md">
           <div className="space-y-4">
             <span className="inline-block font-mono text-[11px] uppercase tracking-widest text-teal-400">
               Restricted Clinical Access
@@ -114,7 +134,7 @@ function StaffLoginForm() {
               Hospital triage, ambulance dispatch, and administrative control.
             </h1>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              Dedicated portal for authorized doctors, hospital coordinators, and system administrators.
+              Unified sign-in gateway for authorized doctors, hospital coordinators, and system administrators.
             </p>
           </div>
 
@@ -125,6 +145,16 @@ function StaffLoginForm() {
                 <span>{item.label}</span>
               </div>
             ))}
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2 text-xs">
+            <p className="font-mono uppercase tracking-wider text-teal-400">Role Routing</p>
+            <p className="text-zinc-300 leading-relaxed">
+              <strong className="text-white">System Admin</strong> accounts open <span className="font-mono text-zinc-100">/admin</span> (plus <span className="font-mono text-zinc-100">/staff</span> &amp; <span className="font-mono text-zinc-100">/django-admin/</span>).
+            </p>
+            <p className="text-zinc-300 leading-relaxed">
+              <strong className="text-white">Medical Staff</strong> (<span className="font-mono text-zinc-100">doctor</span> / <span className="font-mono text-zinc-100">hospital</span>) accounts open <span className="font-mono text-zinc-100">/staff</span>.
+            </p>
           </div>
         </div>
 
@@ -162,8 +192,61 @@ function StaffLoginForm() {
           </div>
         </div>
 
-        <div className="w-full max-w-[400px] mx-auto py-10">
-          <div className="mb-7">
+        <div className="w-full max-w-[420px] mx-auto py-8 space-y-6">
+          {activeSession && (
+            <div className="p-4 rounded-xl bg-secondary border border-border space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono uppercase tracking-wider text-primary text-[10px]">
+                    Active Session
+                  </p>
+                  <p className="font-semibold text-sm text-foreground mt-0.5">
+                    {user.name} ({user.role})
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    performLogout({
+                      redirectTo: "/staff/login",
+                      toastMessage: "Signed out cleanly",
+                    })
+                  }
+                  className="h-8 text-xs text-red-700 dark:text-red-400 gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {adminSignedIn && (
+                  <Link href="/admin">
+                    <Button size="sm" className="h-8 rounded-md text-xs">
+                      Open Admin Workspace
+                    </Button>
+                  </Link>
+                )}
+                {staffSignedIn && (
+                  <Link href="/staff">
+                    <Button size="sm" variant={adminSignedIn ? "outline" : "default"} className="h-8 rounded-md text-xs">
+                      Open Staff Console
+                    </Button>
+                  </Link>
+                )}
+                {!staffSignedIn && (
+                  <Link href={getDefaultPortalPath(user)}>
+                    <Button size="sm" variant="outline" className="h-8 rounded-md text-xs">
+                      Return to Patient Portal
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div>
             <p className="font-mono text-[11px] uppercase tracking-widest text-primary mb-2">
               Clinician &amp; Admin Authentication
             </p>
@@ -178,14 +261,14 @@ function StaffLoginForm() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="staff-email" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Staff Email
+                Staff or Admin Email
               </Label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 <Input
                   id="staff-email"
                   type="email"
-                  placeholder="doctor@hospital.org"
+                  placeholder="staff@demo.com or admin@demo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 h-11 rounded-lg"
@@ -234,7 +317,61 @@ function StaffLoginForm() {
             </Button>
           </form>
 
-          <div className="mt-6 p-4 rounded-lg bg-secondary border border-border flex items-center justify-between gap-3 text-xs">
+          {/* Seeded Evaluation Account Directory */}
+          <div className="rounded-lg border border-border bg-secondary/40 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowSeededRef((prev) => !prev)}
+              className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <span>Seeded Admin &amp; Medical Staff Accounts</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${showSeededRef ? "rotate-180" : ""}`}
+              />
+            </button>
+            {showSeededRef && (
+              <div className="px-4 pb-3.5 pt-1 border-t border-border space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-foreground">System Admin (/admin)</p>
+                    <p className="font-mono text-[11px] text-muted-foreground">admin@demo.com / demo123</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() => {
+                      setEmail("admin@demo.com");
+                      setPassword("demo123");
+                    }}
+                  >
+                    Fill Admin
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-foreground">Medical Staff (/staff)</p>
+                    <p className="font-mono text-[11px] text-muted-foreground">staff@demo.com / demo123</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() => {
+                      setEmail("staff@demo.com");
+                      setPassword("demo123");
+                    }}
+                  >
+                    Fill Staff
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="p-4 rounded-lg bg-secondary border border-border flex items-center justify-between gap-3 text-xs">
             <div>
               <p className="font-semibold text-foreground">Patient Account?</p>
               <p className="text-muted-foreground mt-0.5">Return to the patient sign-in portal</p>

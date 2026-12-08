@@ -38,12 +38,11 @@ def decode_jwt_token(token: str):
         return None
 
 
-def attach_auth_cookies(response, user: User, token: str, portal=None):
-    """Attach HttpOnly session JWT cookie and portal hint cookie for SSR/edge route guards."""
-    normalized_portal = portal if portal in {"patient", "staff"} else (
-        "staff" if user.role in {"doctor", "hospital", "admin"} else "patient"
-    )
-    is_secure = not getattr(settings, "DEBUG", True)
+def attach_auth_cookies(response, user: User, token: str, portal=None, request=None):
+    """Attach HttpOnly session JWT cookie and portal hint cookie for SSR/middleware guards."""
+    inferred_portal = "staff" if user.role in {"doctor", "hospital", "admin"} else "patient"
+    normalized_portal = portal if portal in {"patient", "staff"} else inferred_portal
+    is_secure = (not getattr(settings, "DEBUG", True)) or bool(request and request.is_secure())
     response.set_cookie(
         AUTH_COOKIE_NAME,
         token,
@@ -62,13 +61,29 @@ def attach_auth_cookies(response, user: User, token: str, portal=None):
         samesite="Lax",
         path="/",
     )
+    response["Cache-Control"] = "no-store"
     return response
 
 
-def clear_auth_cookies(response):
-    """Remove auth cookies cleanly on logout."""
-    response.delete_cookie(AUTH_COOKIE_NAME, path="/")
-    response.delete_cookie(PORTAL_COOKIE_NAME, path="/")
+def clear_auth_cookies(response, request=None):
+    """Remove auth cookies cleanly on logout or invalid session detection."""
+    is_secure = (not getattr(settings, "DEBUG", True)) or bool(request and request.is_secure())
+    for cookie_name, is_http_only in (
+        (AUTH_COOKIE_NAME, True),
+        (PORTAL_COOKIE_NAME, False),
+    ):
+        response.set_cookie(
+            cookie_name,
+            "",
+            max_age=0,
+            expires="Thu, 01 Jan 1970 00:00:00 GMT",
+            httponly=is_http_only,
+            secure=is_secure,
+            samesite="Lax",
+            path="/",
+        )
+        response.delete_cookie(cookie_name, path="/", samesite="Lax")
+    response["Cache-Control"] = "no-store"
     return response
 
 

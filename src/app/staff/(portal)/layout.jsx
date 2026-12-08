@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ShieldAlert, Loader2, Stethoscope } from "lucide-react";
+import { ShieldAlert, Loader2, Stethoscope, LogOut } from "lucide-react";
 import { StaffSidebar } from "@/components/staff/StaffSidebar";
 import { StaffHeader } from "@/components/staff/StaffHeader";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 
 const STAFF_ROLES = ["doctor", "hospital", "admin"];
 
@@ -56,6 +57,22 @@ export default function StaffPortalLayout({ children }) {
                 Sign In to Medical Staff Portal
               </Button>
             </Link>
+            {isAuthenticated && user && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  performLogout({
+                    redirectTo: "/staff/login",
+                    toastMessage: "Signed out cleanly. Sign in with staff credentials.",
+                  })
+                }
+                className="w-full h-11 rounded-xl gap-2 text-red-700 dark:text-red-400"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out &amp; Switch Account
+              </Button>
+            )}
             <Link href="/dashboard">
               <Button variant="outline" className="w-full h-11 rounded-xl">
                 Go to Patient Portal

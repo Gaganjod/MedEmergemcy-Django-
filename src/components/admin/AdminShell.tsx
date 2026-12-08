@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ShieldCheck,
   LayoutDashboard,
@@ -20,8 +20,8 @@ import {
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuthStore } from "@/lib/store";
+import { performLogout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 const adminSections = [
   {
@@ -44,19 +44,13 @@ const adminSections = [
 
 export function AdminSidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
 
-  const handleSignOut = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore offline error
-    }
-    logout();
-    toast.success("Signed out of Admin Workspace");
-    router.push("/staff/login");
-  };
+  const handleSignOut = () =>
+    performLogout({
+      redirectTo: "/staff/login?next=/admin",
+      toastMessage: "Signed out of Admin Workspace",
+    });
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col z-40">
@@ -151,25 +145,19 @@ export function AdminSidebar() {
 }
 
 export function AdminHeader() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const [openMobile, setOpenMobile] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
 
   useEffect(() => {
     setOpenMobile(false);
   }, [pathname]);
 
-  const handleSignOut = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore offline error
-    }
-    logout();
-    toast.success("Signed out cleanly");
-    router.push("/staff/login");
-  };
+  const handleSignOut = () =>
+    performLogout({
+      redirectTo: "/staff/login?next=/admin",
+      toastMessage: "Signed out of Admin Workspace",
+    });
 
   return (
     <>
@@ -248,6 +236,47 @@ export function AdminHeader() {
                 </div>
               ))}
             </nav>
+
+            <div className="pt-3 border-t border-sidebar-border space-y-2">
+              <Link
+                href="/staff"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
+              >
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>Staff Dispatch Console</span>
+              </Link>
+              <a
+                href="/django-admin/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Django Admin</span>
+              </a>
+              {user && (
+                <div className="p-2.5 rounded-lg bg-card border border-border flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-md bg-secondary border border-border flex items-center justify-center font-semibold text-xs shrink-0">
+                    {user.name?.charAt(0)?.toUpperCase() || "A"}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold truncate">{user.name}</p>
+                    <p className="font-mono text-[10px] uppercase text-primary truncate">
+                      {user.role}
+                    </p>
+                  </div>
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSignOut}
+                className="w-full rounded-lg gap-2 border-red-500/30 text-red-700 dark:text-red-400"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </Button>
+            </div>
           </aside>
         </div>
       )}
