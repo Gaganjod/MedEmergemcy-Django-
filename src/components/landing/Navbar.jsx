@@ -113,7 +113,7 @@ export function Navbar() {
             <ThemeToggle />
             {signedIn ? (
               <>
-                <Link href={portalHref}>
+                <Link href={portalHref} prefetch={false}>
                   <Button variant="outline" size="sm" className="text-xs font-medium rounded-lg gap-1.5">
                     <PortalIcon className="w-3.5 h-3.5 text-primary" />
                     {portalLabel}
@@ -198,7 +198,7 @@ export function Navbar() {
             <div className="pt-3 border-t border-border grid grid-cols-2 gap-2.5">
               {signedIn ? (
                 <>
-                  <Link href={portalHref}>
+                  <Link href={portalHref} prefetch={false}>
                     <Button variant="outline" className="w-full rounded-lg gap-1.5">
                       <PortalIcon className="w-3.5 h-3.5" />
                       {portalLabel}

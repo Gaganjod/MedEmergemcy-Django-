@@ -18,12 +18,16 @@ import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function AdminOverviewPage() {
-  const { token } = useAuthStore();
+  const { token, sessionReady } = useAuthStore();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadOverview = useCallback(async () => {
-    if (!token) return;
+    if (!token && !sessionReady) return;
+    if (!token && sessionReady) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await apiFetch("/api/admin/overview");
       if (res.ok && res.data.success) {
@@ -36,7 +40,7 @@ export default function AdminOverviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, sessionReady]);
 
   useEffect(() => {
     void loadOverview();

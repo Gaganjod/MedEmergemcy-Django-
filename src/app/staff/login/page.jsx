@@ -108,7 +108,7 @@ function StaffLoginForm() {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left Architectural Clinical Staff Panel */}
-      <aside className="hidden lg:flex lg:w-[44%] bg-[#101618] text-white border-r border-white/10 flex-col justify-between p-12">
+      <aside className="dark-panel hidden lg:flex lg:w-[44%] bg-[#101618] text-white border-r border-[#242e33] flex-col justify-between p-12">
         <div>
           <Link href="/" className="inline-flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#0f766e] text-white flex items-center justify-center">
@@ -138,7 +138,7 @@ function StaffLoginForm() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] divide-y divide-white/10">
+          <div className="rounded-xl border border-[#242e33] bg-[#161e22] divide-y divide-[#242e33]">
             {staffCapabilities.map((item) => (
               <div key={item.label} className="p-3.5 flex items-center gap-3 text-sm text-zinc-200">
                 <item.icon className="w-4 h-4 text-teal-400 shrink-0" />
@@ -147,7 +147,7 @@ function StaffLoginForm() {
             ))}
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2 text-xs">
+          <div className="rounded-xl border border-[#242e33] bg-[#161e22] p-4 space-y-2 text-xs">
             <p className="font-mono uppercase tracking-wider text-teal-400">Role Routing</p>
             <p className="text-zinc-300 leading-relaxed">
               <strong className="text-white">System Admin</strong> accounts open <span className="font-mono text-zinc-100">/admin</span> (plus <span className="font-mono text-zinc-100">/staff</span> &amp; <span className="font-mono text-zinc-100">/django-admin/</span>).
@@ -158,7 +158,7 @@ function StaffLoginForm() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-white/10 pt-6">
+        <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-[#242e33] pt-6">
           <span>HospitalStaff and Admin Roles</span>
           <Link href="/login" className="text-zinc-300 hover:underline">
             Patient Login
@@ -222,21 +222,21 @@ function StaffLoginForm() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {adminSignedIn && (
-                  <Link href="/admin">
+                  <Link href="/admin" prefetch={false}>
                     <Button size="sm" className="h-8 rounded-md text-xs">
                       Open Admin Workspace
                     </Button>
                   </Link>
                 )}
                 {staffSignedIn && (
-                  <Link href="/staff">
+                  <Link href="/staff" prefetch={false}>
                     <Button size="sm" variant={adminSignedIn ? "outline" : "default"} className="h-8 rounded-md text-xs">
                       Open Staff Console
                     </Button>
                   </Link>
                 )}
                 {!staffSignedIn && (
-                  <Link href={getDefaultPortalPath(user)}>
+                  <Link href={getDefaultPortalPath(user)} prefetch={false}>
                     <Button size="sm" variant="outline" className="h-8 rounded-md text-xs">
                       Return to Patient Portal
                     </Button>

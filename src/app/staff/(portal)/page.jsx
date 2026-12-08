@@ -27,14 +27,18 @@ const PRIORITY_STYLE = {
 };
 
 export default function StaffCommandCenterPage() {
-  const { token, user } = useAuthStore();
+  const { token, user, sessionReady } = useAuthStore();
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState("");
   const [selectedAmbulances, setSelectedAmbulances] = useState({});
 
   const fetchOverview = useCallback(async () => {
-    if (!token) return;
+    if (!token && !sessionReady) return;
+    if (!token && sessionReady) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await apiFetch("/api/staff/overview");
       if (res.ok && res.data.success) {
@@ -47,7 +51,7 @@ export default function StaffCommandCenterPage() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, sessionReady]);
 
   useEffect(() => {
     fetchOverview();

@@ -90,7 +90,7 @@ function PatientLoginForm() {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left Architectural Clinical Panel */}
-      <aside className="hidden lg:flex lg:w-[44%] bg-[#101618] text-white border-r border-white/10 flex-col justify-between p-12">
+      <aside className="dark-panel hidden lg:flex lg:w-[44%] bg-[#101618] text-white border-r border-[#242e33] flex-col justify-between p-12">
         <div>
           <Link href="/" className="inline-flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#0f766e] text-white flex items-center justify-center">
@@ -120,7 +120,7 @@ function PatientLoginForm() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] divide-y divide-white/10">
+          <div className="rounded-xl border border-[#242e33] bg-[#161e22] divide-y divide-[#242e33]">
             {capabilities.map((item) => (
               <div key={item.label} className="p-3.5 flex items-center gap-3 text-sm text-zinc-200">
                 <item.icon className="w-4 h-4 text-teal-400 shrink-0" />
@@ -130,7 +130,7 @@ function PatientLoginForm() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-white/10 pt-6">
+        <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-[#242e33] pt-6">
           <span>Emergency Helpline: 108</span>
           <Link href="/emergency" className="text-red-400 hover:underline font-medium inline-flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -193,7 +193,7 @@ function PatientLoginForm() {
                   Sign Out
                 </Button>
               </div>
-              <Link href="/dashboard">
+              <Link href="/dashboard" prefetch={false}>
                 <Button size="sm" className="h-8 rounded-md text-xs">
                   Continue to Patient Dashboard
                 </Button>

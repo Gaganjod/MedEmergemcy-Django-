@@ -42,13 +42,23 @@ export const useUserStore = create(
       isAuthenticated: false,
       role: null,
       token: null,
-      
+      sessionReady: false,
+
+      setSessionReady: (ready) => set({ sessionReady: Boolean(ready) }),
       setUser: (user) => set({ user, isAuthenticated: !!user, role: user?.role }),
-      login: (user, token) => set({ user, isAuthenticated: true, role: user?.role, token }),
-      logout: () => set({ user: null, isAuthenticated: false, role: null, token: null }),
+      login: (user, token) =>
+        set({ user, isAuthenticated: true, role: user?.role, token, sessionReady: true }),
+      logout: () =>
+        set({ user: null, isAuthenticated: false, role: null, token: null, sessionReady: true }),
     }),
     {
       name: "auth-storage",
+      partialize: (state) => ({
+        user: state.user,
+        isAuthenticated: state.isAuthenticated,
+        role: state.role,
+        token: state.token,
+      }),
     }
   )
 )

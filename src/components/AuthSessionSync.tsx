@@ -30,12 +30,21 @@ export default function AuthSessionSync() {
             state.login(data.user, nextToken);
           } else {
             state.setUser(data.user);
+            state.setSessionReady(true);
           }
-        } else if (data.authenticated === false && (state.isAuthenticated || state.token)) {
-          state.logout();
+        } else if (data.authenticated === false) {
+          if (state.isAuthenticated || state.token) {
+            state.logout();
+          } else {
+            state.setSessionReady(true);
+          }
         }
       } catch {
-        // Ignore transient network failures; explicit actions handle retries
+        useAuthStore.getState().setSessionReady(true);
+      } finally {
+        if (active) {
+          useAuthStore.getState().setSessionReady(true);
+        }
       }
     };
 

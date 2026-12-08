@@ -9,14 +9,14 @@ import { useAuthStore } from "@/lib/store";
 import { performLogout } from "@/lib/auth";
 
 export default function AdminPortalLayout({ children }) {
-  const { user, isAuthenticated, token } = useAuthStore();
+  const { user, isAuthenticated, token, sessionReady } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) {
+  if (!mounted || (!token && !sessionReady)) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-7 h-7 animate-spin text-primary" />

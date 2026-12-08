@@ -202,19 +202,19 @@
   background: var(--muted-foreground);
 }
 
-/* Light-mode safety bridge for any legacy low-contrast utility tokens in sub-views */
-html:not(.dark) .bg-white\/5,
-html:not(.dark) .bg-white\/\[0\.02\],
-html:not(.dark) .bg-white\/\[0\.03\],
-html:not(.dark) .bg-white\/\[0\.04\],
-html:not(.dark) .bg-white\/\[0\.06\] {
+/* Light-mode safety bridge for any legacy low-contrast utility tokens in light sub-views */
+html:not(.dark) :not(.dark-panel) .bg-white\/5:not(.dark-panel .bg-white\/5),
+html:not(.dark) :not(.dark-panel) .bg-white\/\[0\.02\]:not(.dark-panel .bg-white\/\[0\.02\]),
+html:not(.dark) :not(.dark-panel) .bg-white\/\[0\.03\]:not(.dark-panel .bg-white\/\[0\.03\]),
+html:not(.dark) :not(.dark-panel) .bg-white\/\[0\.04\]:not(.dark-panel .bg-white\/\[0\.04\]),
+html:not(.dark) :not(.dark-panel) .bg-white\/\[0\.06\]:not(.dark-panel .bg-white\/\[0\.06\]) {
   background-color: var(--secondary) !important;
 }
 
-html:not(.dark) .border-white\/10,
-html:not(.dark) .border-white\/20,
-html:not(.dark) .border-white\/\[0\.06\],
-html:not(.dark) .border-white\/\[0\.08\] {
+html:not(.dark) .border-white\/10:not(.dark-panel .border-white\/10):not(.dark-panel),
+html:not(.dark) .border-white\/20:not(.dark-panel .border-white\/20):not(.dark-panel),
+html:not(.dark) .border-white\/\[0\.06\]:not(.dark-panel .border-white\/\[0\.06\]):not(.dark-panel),
+html:not(.dark) .border-white\/\[0\.08\]:not(.dark-panel .border-white\/\[0\.08\]):not(.dark-panel) {
   border-color: var(--border) !important;
 }
 
